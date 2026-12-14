@@ -6,7 +6,7 @@ function u(over: Partial<UserRow>): UserRow {
   return {
     id: 1, username: 'x', name: 'X', email: 'x@c.dev', role: 'VIEWER',
     role_label: 'Viewer', is_active: true, is_superuser: false, is_self: false,
-    partner_id: null, partner_name: null,
+    partner_id: null, partner_name: null, member_code: null,
     last_login: null, date_joined: null, ...over,
   };
 }
@@ -49,6 +49,14 @@ describe('guardsFor', () => {
     expect(g.canToggleActive).toBe(true);
     expect(g.canChangeRole).toBe(true);
     expect(g.reason).toBe('');
+  });
+
+  it('fixes the role of a team member login but lets it be switched off', () => {
+    const m = u({ id: 7, role: 'MEMBER' });
+    const g = guardsFor(m, [u({ id: 1, role: 'ADMIN' }), m]);
+    expect(g.canChangeRole).toBe(false);
+    expect(g.canToggleActive).toBe(true);
+    expect(g.reason).toMatch(/Team Split/);
   });
 
   it('allows acting on non-admin users freely', () => {

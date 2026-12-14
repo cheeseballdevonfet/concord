@@ -165,6 +165,13 @@ async function requestNamedBlob(
   };
 }
 
+// HIER-1: the two helpers a screen-local client needs (a multipart upload
+// and a download that keeps the server's filename), exported under names
+// that say what they do. The Team Split calls live beside their screen
+// (screens/team-split/teamSplitClient.ts), the grid-api precedent.
+export const uploadForm = requestMultipart;
+export const downloadNamed = requestNamedBlob;
+
 // ---- endpoints -----------------------------------------------------------
 
 export const api = {

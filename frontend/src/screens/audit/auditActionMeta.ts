@@ -400,6 +400,72 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Upload retired', fg: 'var(--bad)', bg: 'var(--bad-bg)',
     glyph: G.minus,
   },
+  // HIER-1 team split. Labels mirror hier_reports.ACTION_LABELS (the
+  // Changes tab reads the server's own label; this is the audit log's).
+  hier_model_set: {
+    label: 'Split model set', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.bullet,
+  },
+  hier_member_added: {
+    label: 'Member added', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.plus,
+  },
+  hier_member_edited: {
+    label: 'Member details changed', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.bullet,
+  },
+  hier_member_moved: {
+    label: 'Member moved', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.bullet,
+  },
+  hier_member_deactivated: {
+    label: 'Member switched off', fg: 'var(--hold)', bg: 'var(--hold-bg)',
+    glyph: G.doubleBar,
+  },
+  hier_team_uploaded: {
+    label: 'Team list uploaded', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.plus,
+  },
+  hier_rule_drafted: {
+    label: 'Rule drafted', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.bullet,
+  },
+  hier_rule_edited: {
+    label: 'Rule edited', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.bullet,
+  },
+  hier_rule_submitted: {
+    label: 'Rule sent for approval', fg: 'var(--hold)', bg: 'var(--hold-bg)',
+    glyph: G.doubleBar,
+  },
+  hier_rule_approved: {
+    label: 'Rule approved', fg: 'var(--ok)', bg: 'var(--ok-bg)',
+    glyph: G.check,
+  },
+  hier_rule_rejected: {
+    label: 'Rule rejected', fg: 'var(--bad)', bg: 'var(--bad-bg)',
+    glyph: G.minus,
+  },
+  hier_rule_discarded: {
+    label: 'Rule discarded', fg: 'var(--sub)', bg: 'var(--chip)',
+    glyph: G.minus,
+  },
+  hier_split_run: {
+    label: 'Split worked out', fg: 'var(--ok)', bg: 'var(--ok-bg)',
+    glyph: G.check,
+  },
+  hier_logins_made: {
+    label: 'Member logins made', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.plus,
+  },
+  hier_login_password_reset: {
+    label: 'Member password replaced', fg: 'var(--hold)', bg: 'var(--hold-bg)',
+    glyph: G.bullet,
+  },
+  hier_login_switched: {
+    label: 'Member login switched on or off', fg: 'var(--hold)', bg: 'var(--hold-bg)',
+    glyph: G.doubleBar,
+  },
 };
 
 /** Humanise an unknown action code: 'recon_release' -> 'Recon release';

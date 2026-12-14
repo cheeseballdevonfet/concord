@@ -1427,6 +1427,9 @@ def _user_payload(user):
         # portal; the server stays the enforcement point either way.
         'partner_id': user.partner_id,
         'partner_name': (user.partner.name if user.partner_id else None),
+        # HIER-1: a team member's login routes to its own pages.
+        'member_id': user.member_id,
+        'member_code': (user.member.code if user.member_id else None),
     }
 
 

@@ -1,6 +1,14 @@
 # HIER-1 - hierarchical commission split: build plan
 
-Date: 2026-12-09. Nothing is built. Source: BRD v1.0
+**STATUS 2026-12-14: BUILT on synthetic data (slices 1 to 6), ours.
+Not run on real data, not signed off by finance, not on the client's
+server. What was built and the choices made: D-96 and
+`docs/mockup-specs/HIER-1-team-split.md`. Still needed from the client:
+the team Excel, the policy-file column that carries the seller code, how
+the 70% divides, and finance's hand-worked sheet (slice 4's proof and
+slice 7). The text below is the plan as written 2026-12-09.**
+
+Date: 2026-12-09. Source: BRD v1.0
 (`correspondence/2026-11-19-brd-hierarchical-v1-RECEIVED.md`), Pooja's
 answers (D-92), and the earlier feasibility check
 (`docs/BRD_PARTNER_INTEGRATION_FEASIBILITY.md`). Checked against main at

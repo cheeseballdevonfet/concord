@@ -73,6 +73,11 @@ export const NAV_GROUPS: NavGroup[] = [
       // the server enforces it.
       { key: 'gridapi', railLabel: 'Grid API', title: 'Grid API', group: 'Configure', route: '/grid-api', built: true },
       { key: 'partners', railLabel: 'Partners', title: 'Partners', group: 'Configure', route: '/partners', built: true },
+      // HIER-1: a partner's own team and the split of its commission down
+      // it, directly after the partner master it hangs off. Open to every
+      // internal role (read-only); every write is a per-ACTION gate the
+      // server enforces (Operations / Admin; an Admin approves).
+      { key: 'teamsplit', railLabel: 'Team Split', title: 'Team Split', group: 'Configure', route: '/team-split', built: true },
       { key: 'config', railLabel: 'Config', title: 'Calculation Config', group: 'Configure', route: '/calc-config', built: true },
       { key: 'users', railLabel: 'Users', title: 'Users & Roles', group: 'Configure', route: '/users', built: true, roles: ['ADMIN'] },
       { key: 'audit', railLabel: 'Audit', title: 'Audit Log', group: 'Configure', route: '/audit', built: true, roles: ['ADMIN', 'FINANCE'] },

@@ -203,6 +203,34 @@ policy. An estimate saves nothing.
 - How to call it: the fields, the three answers and the reason codes, for
   the calling system's developer.
 
+## Team Split
+Team Split, in the left rail under CONFIG. For a partner that shares its
+commission with its own people. BeyondSure still pays the partner in
+full; this is the working for what the partner pays its team.
+- Switch on for a partner (Admin): pick the partner and the model. One
+  rule for the partner, or a rule per insurer and product.
+- Team: add people one by one, or Upload team list (Excel: Code, Name,
+  Parent Code). Check the file first; nothing saves unless every row is
+  clean. A move or a switch-off takes a date and changes nothing before it.
+- Rules: each level's share of the partner's commission, before GST and
+  TDS. The shares must total exactly 100. Every rule says who gets the
+  share of an empty level. Send for approval; a different Admin approves.
+- Split: pick the month, press Work out the split. Each policy is split
+  down its seller's chain. A policy with no seller code, an unknown or
+  inactive seller, or no approved rule is HELD with the reason; the
+  partner's payout is not held by this. A split is Estimated until the
+  month's payout is made, then Final. A policy cancelled after that is
+  taken back in the month of the recovery.
+- Logins (Admin): Make logins gives each member a username and a
+  password. The password shows once: copy it and hand it over. New
+  password replaces a lost one. A member cannot change it themselves.
+- Changes: who changed what, and when.
+- The seller code comes from the policy file. Map its column to "Seller
+  code" once, in the upload layout on Business Closure.
+- A partner sees its own team under "My team" in the portal. A member
+  signs in on the same page and sees only their own lines and the lines
+  of the people under them.
+
 ## Partners
 The partner master: type (which slab, 70% or 85%), GST status, TDS basis,
 aliases and the payability switch. Corrections are audited; figures

@@ -886,6 +886,12 @@ Divergences between the handoff and what the proposal/engine actually define.
 
 ## What backs each screen today
 
+**Team Split** (HIER-1, 2026-12-14) -> `/api/hierarchy/*` (staff),
+`/api/portal/team/*` (the partner's "My team" tab), `/api/member/*` (a
+member's `/me` and `/me/team`). One workspace (`screens/team-split/`)
+serves staff and partner through `teamClient(scope)`; every button reads
+the server's `can`. Spec: `docs/mockup-specs/HIER-1-team-split.md`.
+
 Live API: `GET /api/health`; M1 `/api/ingestion/*`; M2 `/api/grids/*`; M3
 `/api/payouts/*` (session 14 - read-only Master Payout list + derivation
 detail); `/api/dashboard/` (session 15 - read-only cycle aggregate); M4

@@ -27,7 +27,9 @@ from core import models
 # Single source: which role(s) are portal logins. users.permission_matrix
 # derives its portal row from this; the frontend routes by the same role
 # value the server sends (the server stays the enforcement point).
-PORTAL_ROLES = (models.Role.PARTNER,)
+# HIER-1: a MEMBER login (someone in a partner's own team) is on the portal
+# side of the fence too. It reaches only the member surface below.
+PORTAL_ROLES = (models.Role.PARTNER, models.Role.MEMBER)
 
 
 def is_portal_account(user):
@@ -59,3 +61,19 @@ class PortalSurface(BasePermission):
         return bool(user and user.is_authenticated
                     and getattr(user, 'role', None) == models.Role.PARTNER
                     and getattr(user, 'partner_id', None) is not None)
+
+
+class MemberSurface(BasePermission):
+    """HIER-1: a team member's endpoint. Role.MEMBER, linked to its
+    Partner AND to one member of that partner's team. A partner login is
+    refused here; a member login is refused on the partner portal."""
+    message = "This page is for a team member's own login."
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not (user and user.is_authenticated
+                and getattr(user, 'role', None) == models.Role.MEMBER
+                and getattr(user, 'partner_id', None) is not None
+                and getattr(user, 'member_id', None) is not None):
+            return False
+        return user.member.partner_id == user.partner_id

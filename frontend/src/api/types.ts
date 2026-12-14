@@ -5,7 +5,10 @@
 // 'PARTNER' (PARTNER-PORTAL-1): a portal-only login - the server's
 // InternalSurface default refuses it on every internal endpoint; the
 // SPA routes it to /portal and nowhere else (server enforces anyway).
-export type Role = 'ADMIN' | 'OPERATIONS' | 'FINANCE' | 'VIEWER' | 'PARTNER';
+// 'MEMBER' (HIER-1): a partner's own team member - refused everywhere but
+// /api/member/ (core.permissions.MemberSurface); the SPA routes it to /me.
+export type Role = 'ADMIN' | 'OPERATIONS' | 'FINANCE' | 'VIEWER' | 'PARTNER'
+  | 'MEMBER';
 export type ProductLine = 'HEALTH' | 'MOTOR' | 'LIFE' | 'SME' | 'TRAVEL';
 export type PartnerType = 'TYPE_1' | 'TYPE_2';
 
@@ -19,6 +22,9 @@ export interface Me {
   /** PARTNER-PORTAL-1: set on a linked partner login; null for staff. */
   partner_id: number | null;
   partner_name: string | null;
+  /** HIER-1: set on a team member's login; null for everyone else. */
+  member_id: number | null;
+  member_code: string | null;
 }
 
 export interface MeResponse {
@@ -1096,7 +1102,15 @@ export type AuditAction =
   | 'ingestion_batch_retired'
   | 'dev_fixtures_retired'
   | 'portal_ticket_raised' | 'portal_ticket_resolved'
-  | 'user_partner_linked' | 'user_partner_unlinked';
+  | 'user_partner_linked' | 'user_partner_unlinked'
+  // HIER-1 team split: every writer in hier_team / hier_rules / hier_split /
+  // hier_reports. Labels mirror hier_reports.ACTION_LABELS.
+  | 'hier_model_set' | 'hier_member_added' | 'hier_member_edited'
+  | 'hier_member_moved' | 'hier_member_deactivated' | 'hier_team_uploaded'
+  | 'hier_rule_drafted' | 'hier_rule_edited' | 'hier_rule_submitted'
+  | 'hier_rule_approved' | 'hier_rule_rejected' | 'hier_rule_discarded'
+  | 'hier_split_run'
+  | 'hier_logins_made' | 'hier_login_password_reset' | 'hier_login_switched';
 
 /** One audit-trail row (AuditLogSerializer). before/after are the recorded
  *  transition (status / current_step) and, for an EDIT, a nested `fields` money
@@ -1516,6 +1530,8 @@ export interface UserRow {
   /** PARTNER-PORTAL-1: the linked Partner of a portal login (null = staff). */
   partner_id: number | null;
   partner_name: string | null;
+  /** HIER-1: the team member a MEMBER login belongs to (null otherwise). */
+  member_code: string | null;
   last_login: string | null;
   date_joined: string | null;
 }

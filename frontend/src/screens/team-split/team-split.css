@@ -1,0 +1,283 @@
+/* Team Split (HIER-1). Look from the frozen Meadow tokens, the Grid API /
+   Users & Roles recipe: display-serif head, mono sub, quiet cards. The LOUD
+   cue is the hold tone - a policy the split cannot read must read as
+   "held, here is why", never as a small zero. Level colours are the
+   --m1..--m5 ramp; the partner is the accent. */
+
+.ts-screen { max-width: 1240px; }
+
+.ts-head {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap; margin-bottom: 16px;
+}
+.ts-head-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700; font-size: 20px; letter-spacing: -.01em; color: var(--ink);
+}
+.ts-head-sub {
+  font-size: 12px; color: var(--sub); margin-top: 3px;
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.ts-work-head {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap; margin-bottom: 16px;
+}
+.ts-work-title {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 700; font-size: 17px; color: var(--ink);
+}
+.ts-work-sub {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 7px;
+  font-size: 12px; color: var(--sub); margin-top: 6px;
+}
+
+.ts-pane { animation: ts-fade .28s ease both; }
+@keyframes ts-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ---- shared bits ---- */
+.ts-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 16px 18px; margin-bottom: 14px;
+}
+.ts-card-title {
+  font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--sub); font-weight: 700; margin-bottom: 12px;
+}
+.ts-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.ts-toolbar-gap { flex: 1 1 auto; }
+.ts-toolbar-note { font-size: 12px; color: var(--sub); max-width: 620px; line-height: 1.5; }
+.ts-filter { margin-bottom: 14px; overflow-x: auto; }
+.ts-inline { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; color: var(--sub); }
+.ts-input {
+  padding: 7px 10px; background: var(--surface-2);
+  border: 1px solid var(--border-strong); border-radius: 7px; color: var(--ink);
+  font: 500 12.5px 'Hanken Grotesk', sans-serif; min-width: 0;
+}
+.ts-input:focus { outline: none; border-color: var(--accent); }
+.ts-search { width: 240px; }
+
+.ts-link {
+  background: none; border: 0; padding: 0; cursor: pointer; color: var(--accent);
+  font: 600 11.5px 'Hanken Grotesk', sans-serif; white-space: nowrap;
+}
+.ts-link:hover { text-decoration: underline; }
+.ts-link:disabled { opacity: .5; cursor: default; text-decoration: none; }
+.ts-link-bad { color: var(--bad); }
+.ts-link:focus-visible, .ts-row-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.ts-btn-bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.ts-state-btn { margin-top: 14px; }
+
+.ts-faint { font-size: 11.5px; color: var(--faint); line-height: 1.55; margin: 6px 0 0; }
+.ts-strong { font-weight: 700; }
+.ts-nowrap { white-space: nowrap; }
+.ts-flash {
+  margin-bottom: 12px; padding: 9px 12px; border-radius: 8px; background: var(--ok-row);
+  border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent);
+  font-size: 12px; font-weight: 600; color: var(--ink); animation: ts-fade .3s ease both;
+}
+.ts-flash > span { color: var(--ok); font-weight: 800; }
+.ts-inline-error { margin: 8px 0 12px; font-size: 11.5px; font-weight: 600; color: var(--bad); }
+.ts-check { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink); margin: 4px 0; }
+.ts-model-note { font-size: 11.5px; color: var(--sub); margin: -6px 0 14px; line-height: 1.5; }
+
+.ts-banner {
+  display: flex; gap: 11px; align-items: flex-start; padding: 12px 14px;
+  border: 1px solid var(--border-strong); border-left: 3px solid var(--hold);
+  border-radius: 8px; background: var(--hold-tile); margin-bottom: 14px;
+}
+.ts-banner-glyph { color: var(--hold); font-weight: 800; font-size: 14px; line-height: 1.4; }
+.ts-banner-title { font-size: 12.5px; font-weight: 700; color: var(--ink); }
+.ts-banner-text { font-size: 11.5px; color: var(--sub); margin-top: 3px; line-height: 1.55; max-width: 760px; }
+
+.ts-pill {
+  display: inline-block; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; white-space: nowrap;
+}
+.ts-pill-ok { background: var(--ok-bg); color: var(--ok); }
+.ts-pill-hold { background: var(--hold-bg); color: var(--hold); }
+.ts-pill-bad { background: var(--bad-bg); color: var(--bad); }
+.ts-pill-none { background: var(--chip); color: var(--sub); }
+.ts-pill-gap { margin-left: 6px; }
+.ts-count-chip {
+  display: inline-block; padding: 1px 7px; border-radius: 5px;
+  background: var(--chip); border: 1px solid var(--border); color: var(--sub);
+  font: 500 10.5px 'IBM Plex Mono', monospace;
+}
+
+/* ---- tables ---- */
+.ts-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
+.ts-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.ts-table thead th {
+  color: var(--sub); font-weight: 600; text-align: left;
+  padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; font-size: 11px;
+}
+.ts-table thead th.ts-num { text-align: right; }
+.ts-table td { padding: 9px 12px; border-top: 1px solid var(--hairline); color: var(--ink); vertical-align: middle; }
+.ts-table tbody tr:first-child td { border-top: 0; }
+.ts-table code { font: 500 11.5px 'IBM Plex Mono', monospace; color: var(--ink); }
+.ts-table-plain { font-size: 11.5px; }
+.ts-table-plain td, .ts-table-plain thead th { padding: 6px 10px; }
+.ts-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ts-row:hover td { background: var(--row-hover); }
+.ts-row.is-open td { background: var(--row-hover); }
+.ts-row-hold td { background: var(--hold-row); }
+.ts-row-bad td { background: var(--bad-row); }
+.ts-row-off td { color: var(--faint); }
+.ts-row-off code { color: var(--faint); }
+.ts-row-sum td { border-top: 1px solid var(--border-strong); font-weight: 600; background: var(--surface-2); }
+.ts-row-btn {
+  background: none; border: 0; padding: 0; cursor: pointer; color: var(--ink);
+  font: 600 12px 'Hanken Grotesk', sans-serif; text-align: left;
+  text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px;
+}
+.ts-row-btn:hover { text-decoration-color: var(--accent); }
+.ts-row-detail td { background: var(--surface-2); padding: 14px 16px; }
+.ts-actions { text-align: right; white-space: nowrap; }
+.ts-actions .ts-link + .ts-link { margin-left: 12px; }
+.ts-change { color: var(--sub); max-width: 520px; line-height: 1.5; }
+
+/* ---- the team tree ---- */
+.ts-tree { display: inline-flex; align-items: center; gap: 8px; }
+.ts-tree-elbow {
+  width: 10px; height: 12px; margin-left: -4px; margin-top: -8px; flex: none;
+  border-left: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong);
+  border-bottom-left-radius: 4px;
+}
+.ts-member-name { font-weight: 600; }
+
+/* ---- upload ---- */
+.md-modal.ts-upload, .md-modal.ts-rule-dialog { max-width: 640px; }
+.ts-upload-result { margin-bottom: 14px; }
+.ts-upload-verdict { display: flex; gap: 7px; align-items: baseline; font-size: 12.5px; font-weight: 700; }
+.ts-upload-verdict.is-ok { color: var(--ok); }
+.ts-upload-verdict.is-bad { color: var(--hold); }
+.ts-upload-counts { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0; }
+.ts-upload-rows { max-height: 240px; overflow-y: auto; }
+
+/* ---- rules ---- */
+.ts-rule { animation: ts-fade .3s ease both; }
+.ts-rule-waiting { border-left: 3px solid var(--hold); }
+.ts-rule-old { opacity: .72; }
+.ts-rule-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.ts-rule-scope { font-family: var(--font-display), Georgia, serif; font-weight: 700; font-size: 15px; color: var(--ink); }
+.ts-rule-meta { font-size: 11.5px; color: var(--sub); margin-top: 3px; }
+.ts-rule-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.ts-rule-note { font-size: 12px; color: var(--sub); margin-top: 10px; line-height: 1.5; }
+.ts-rule-reject {
+  display: flex; gap: 7px; margin-top: 10px; padding: 8px 11px; border-radius: 7px;
+  background: var(--bad-row); color: var(--ink); font-size: 12px; line-height: 1.5;
+}
+.ts-rule-reject > span { color: var(--bad); font-weight: 800; }
+.ts-rule-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.ts-rule-foot .ts-faint { margin: 0; }
+.ts-rule-blocked { text-align: right; }
+
+.ts-bar {
+  display: flex; height: 12px; border-radius: 999px; overflow: hidden;
+  background: var(--track); margin: 14px 0 9px; gap: 2px;
+}
+.ts-bar-seg { min-width: 3px; transform-origin: left center; animation: ts-grow .5s cubic-bezier(.2, .8, .2, 1) both; }
+.ts-bar-gap { background: repeating-linear-gradient(135deg, var(--bad-bg) 0 5px, transparent 5px 10px); }
+@keyframes ts-grow { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+.ts-seg-0 { background: var(--accent); }
+.ts-seg-1 { background: var(--m1); }
+.ts-seg-2 { background: var(--m2); }
+.ts-seg-3 { background: var(--m3); }
+.ts-seg-4 { background: var(--m4); }
+.ts-seg-5 { background: var(--m5); }
+.ts-shares { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.ts-share { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); }
+.ts-share strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.ts-share-bad { color: var(--bad); font-weight: 700; }
+.ts-dot { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+
+.ts-lines { border: 1px solid var(--border); border-radius: 9px; padding: 6px 12px; margin-bottom: 14px; background: var(--surface-2); }
+.ts-line {
+  display: grid; grid-template-columns: minmax(0, 1fr) 120px 96px; align-items: center;
+  gap: 10px; padding: 6px 0; border-top: 1px solid var(--hairline);
+}
+.ts-line:first-child { border-top: 0; }
+.ts-line-name { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.ts-line-name .ts-faint { margin: 0; font-weight: 500; }
+.ts-line-input { display: flex; align-items: center; gap: 6px; color: var(--sub); font-size: 12px; }
+.ts-line-input.has-error .md-input { border-color: var(--bad); }
+.ts-line .ts-link { justify-self: end; }
+.ts-line-total {
+  display: flex; align-items: center; gap: 14px; padding: 9px 0 5px;
+  border-top: 1px solid var(--border-strong);
+}
+.ts-total { display: inline-flex; gap: 6px; align-items: baseline; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.ts-total.is-ok { color: var(--ok); }
+.ts-total.is-bad { color: var(--bad); }
+.ts-choice { border: 0; padding: 0; margin: 0 0 14px; }
+.ts-choice legend { font-size: 11px; font-weight: 600; color: var(--sub); padding: 0; margin-bottom: 6px; }
+.ts-dialog-extra { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+
+/* ---- the approval queue ---- */
+.ts-queue { border-left: 3px solid var(--hold); background: var(--hold-tile); }
+.ts-queue .ts-card-title > span { color: var(--hold); }
+.ts-queue-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  padding: 11px 0; border-top: 1px solid var(--hairline);
+}
+.ts-queue-row:first-of-type { border-top: 0; padding-top: 0; }
+.ts-queue-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ts-queue-main .ts-faint { margin: 0; }
+.ts-queue-actions { display: flex; gap: 8px; }
+.ts-queue-note { max-width: 240px; text-align: right; margin: 0; }
+
+/* ---- the split ---- */
+.ts-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+@media (max-width: 860px) { .ts-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ts-tile { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 12px 14px; animation: ts-rise .42s cubic-bezier(.2, .8, .2, 1) both; }
+.ts-tile:nth-child(2) { animation-delay: .05s; }
+.ts-tile:nth-child(3) { animation-delay: .1s; }
+.ts-tile:nth-child(4) { animation-delay: .15s; }
+@keyframes ts-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.ts-tile-hold { border-left: 3px solid var(--hold); background: var(--hold-tile); }
+.ts-tile-value {
+  font-family: var(--font-display), Georgia, serif; font-weight: 700; font-size: 22px;
+  color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -.01em;
+}
+.ts-tile-label { font-size: 11px; color: var(--sub); margin-top: 2px; }
+
+.ts-holds { border-left: 3px solid var(--hold); background: var(--hold-tile); }
+.ts-holds-title { font-size: 12.5px; font-weight: 700; color: var(--ink); }
+.ts-holds-title > span { color: var(--hold); font-weight: 800; }
+.ts-holds-list { margin: 9px 0 4px; padding-left: 18px; font-size: 12px; color: var(--ink); line-height: 1.75; }
+.ts-holds-list strong { font-variant-numeric: tabular-nums; }
+
+.ts-detail-hold {
+  display: flex; gap: 9px; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px;
+  background: var(--hold-bg); font-size: 12px; color: var(--ink); line-height: 1.5;
+}
+.ts-detail-hold > span { color: var(--hold); font-weight: 800; }
+.ts-detail-meta { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 11.5px; color: var(--sub); margin-bottom: 10px; }
+.ts-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 12px; font-size: 12px; }
+.ts-chain .ts-faint { margin: 0; }
+.ts-chain-node { padding: 3px 9px; border-radius: 6px; background: var(--chip); border: 1px solid var(--border); color: var(--ink); font-weight: 600; }
+.ts-chain-arrow { color: var(--faint); }
+.ts-detail .ts-table-plain { max-width: 720px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; border-collapse: separate; border-spacing: 0; }
+
+/* ---- logins ---- */
+.ts-fresh { border-left: 3px solid var(--ok); background: var(--ok-row); animation: ts-fade .3s ease both; }
+.ts-fresh-title { font-size: 13px; font-weight: 700; color: var(--ink); }
+.ts-fresh-title > span { color: var(--ok); }
+.ts-fresh-text { font-size: 12px; color: var(--sub); margin: 4px 0 12px; line-height: 1.5; }
+.ts-fresh-rows { max-height: 260px; overflow-y: auto; }
+.ts-fresh-actions { display: flex; gap: 10px; margin-top: 12px; }
+.ts-secret { user-select: all; font-weight: 600; }
+
+/* ---- the member's own pages ---- */
+.ts-me { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12px; color: var(--sub); margin-top: 5px; }
+.ts-me strong { color: var(--ink); }
+.pp-main.ts-wide { max-width: 1180px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-pane, .ts-rule, .ts-flash, .ts-fresh, .ts-tile, .ts-bar-seg { animation: none; }
+}
+
+/* The approve / reject dialog: the shares on one row, the fine print under it. */
+.md-summary > .ts-shares,
+.md-summary > .ts-faint { flex-basis: 100%; grid-column: 1 / -1; }

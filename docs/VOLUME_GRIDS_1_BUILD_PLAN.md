@@ -62,20 +62,22 @@ business of Rs 2 lakh per segment, per insurer, per month.
 
 | # | Gate | Owner |
 |---|------|-------|
-| G1 | What sets the slab: the mail says the partner's total net premium in the month; the grid notes say fresh premium with that insurer or insurer block | Pooja |
-| G2 | The first month these grids apply to (the books are dated 6 Nov 2026; October is already run) | Pooja |
-| G3 | One grid for both BIMafirst and Master Pay? Is Master Pay = PAY MAASTER FINTECH (pAY)? | Pooja |
-| G4 | Who applies the gates in the notes (book share, 30:70 mix, claims ratio): Concord, or she sets the slab each month | Pooja |
-| G5 | Is Pocket paid through Concord at all (its rates are "as discussed with your RM") | Pooja |
+| G1 | ANSWERED 2026-12-14 (D-97): the partner's fresh net premium with each insurer in the month. Open: a slab row that names several insurers - each alone or together (G12) | Pooja |
+| G2 | ANSWERED 2026-12-14 (D-97): November 2026 | Pooja |
+| G3 | ANSWERED 2026-12-14 (D-97): one grid for both; Master Pay is PAY MAASTER FINTECH (pAY) | Pooja |
+| G4 | ANSWERED 2026-12-14 (D-97): Concord checks the notes' conditions except the claims ratio | Pooja |
+| G5 | ANSWERED 2026-12-14 (D-97): no, Pocket is not paid through Concord for now | Pooja |
 | G6 | Rashi's approval, asked for in the mail | Rashi |
 | G7 | CLOSED 2026-12-14: every slab cell is formatted 0.0%, so D-08 pays the one-decimal value shown (0.206975 is 20.7%) | Ours |
 | G8 | Tata AIG and Niva Bupa each sit in two health rows with different renewal rates: which row | Pooja |
 | G9 | Health fresh below 10 lakh: the slab book (0.8 x the fresh rate) or the 85% book | Pooja |
-| G10 | BimaFirst grid: car comprehensive on net premium (its note 2) or on OD (D-03); what the dates in its Age column mean | Pooja |
+| G10 | BimaFirst grid: what the dates in its Age column mean. The basis half is CLOSED, ours: car comprehensive is paid on OD - the vehicle matrix wins over a grid note (D-03, her 2026-07-11 answer 1.3), so its note 2 does not move it | Pooja |
 | G11 | BimaFirst grid needs fuel type, seating and the health product variant on the policy | Ours, then Pooja |
+| G12 | A health slab row names several insurers ("Manipal Cigna, Iffco Tokio, Tata AIG, Raheja"): is the commitment met with each insurer alone or with the row together | Pooja |
 
-G8 to G10 are not in the draft. They go in a second round once G1 to G5
-are back: those answers may change them.
+G1 to G5 are back (D-97). G8, G9, G10 and G12 are the second round,
+drafted 2026-12-14, not sent:
+`correspondence/2026-12-14-whatsapp-pooja-volume-grids-round2-DRAFT.md`.
 
 ## Seams
 
@@ -142,6 +144,8 @@ TP; school bus; three-wheeler TP; health for four insurers), 0.00% format.
 
 ## Next step
 
-G1 to G5 went to Pooja 2026-12-14
-(`correspondence/2026-12-14-whatsapp-pooja-volume-grids-asks-SENT.md`).
-Wait for her answers.
+G1 to G5 answered 2026-12-14 (D-97,
+`correspondence/2026-12-14-pooja-whatsapp-volume-grids-answers-RAW.md`).
+Send the second round (G8, G9, G10, G12). G6 (Rashi's approval) is still
+open. The build is seam (a): a sign-off and proof against the books
+before any rate moves.

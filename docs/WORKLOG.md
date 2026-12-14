@@ -4234,7 +4234,12 @@ their recalibration into the same commit.>
   `docs/HIER_1_BUILD_PLAN.md` (HIER-1), seven gates, G6 (seller on each
   policy) blocks everything. 2026-12-10 (D-93): G6 yes, G5 an Excel is
   coming, G3 default 30% partner / 70% across levels, partner can change
-  it. Still needed: the Excel, and how the 70% divides.]
+  it. Still needed: the Excel, and how the 70% divides. 2026-12-14: HIER-1
+  BUILT on synthetic data (D-96) - team, upload, rules with approval,
+  split with holds and take-back, member logins, downloads, screens.
+  NOT done: real data, finance's sign-off of the formula, migration 0054
+  on the local DB, delivery to their repository. Asks drafted:
+  `correspondence/2026-12-14-whatsapp-xlnc-split-asks-DRAFT.md`.]
 - GRID-API-1 (P2, opened 2026-12-08): Pooja asks for the Grid API for live
   commission on the Beyond platform's Online Retail Journey
   (`correspondence/2026-12-03-pooja-mail-grid-api-RAW.md`). Concord has
@@ -4267,7 +4272,10 @@ their recalibration into the same commit.>
   rates equal July, health and motor rows regrouped, slab cells show one
   decimal, the BimaFirst grid is a different shape. Eleven gates, G7
   closed. Five asks to Pooja SENT 2026-12-14; G8 to G10 wait for a
-  second round.
+  second round. ANSWERED 2026-12-14 (D-97): slab = fresh net premium per
+  insurer per month, from November 2026, one grid for BIMafirst and PAY
+  MAASTER FINTECH, Concord checks the conditions except the claims
+  ratio, no Pocket. Second round (G8, G9, G10, G12) drafted, not sent.
 - FINPICK-GST-1 (P1, opened 2026-10-30, D-90): FINPICK moves from GST
   registered to Non-GST. NOT APPLIED. CHECKED on hosted 2026-10-30
   (Tanish's go, read-only): no slab, 0 policies, 0 records, 0 payouts, 0
@@ -4747,6 +4755,45 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-14 (s116) - Pooja answers the five volume-grid asks
+
+WhatsApp screenshot from Tanish, transcribed:
+`correspondence/2026-12-14-pooja-whatsapp-volume-grids-answers-RAW.md`.
+All five settled (D-97), indexed, plan gates G1 to G5 updated. The three
+book findings behind the second round were re-read in the books first
+(Tata AIG and Niva Bupa renewal rows, Manipal below 10 lakh 23.2% vs
+26.7% stored and 27% shown, the BimaFirst Age dates and note 2). Second
+round drafted, four asks, not sent; a fifth (BimaFirst car basis) was
+dropped as answered by D-03. Nothing loaded, nothing built.
+
+### 2026-12-14 (s116) - HIER-1 team split built on synthetic data
+
+Tanish: build everything that needs no one, no sign-off stops. Built
+slices 1 to 6 of `docs/HIER_1_BUILD_PLAN.md`; choices in D-96.
+
+- Backend: `hier_team`, `hier_rules`, `hier_split`, `hier_reports`,
+  `hier_views`; models + migration 0054 (`Role.MEMBER`, `User.member`,
+  eight tables); `seller_code` as an upload attribute; `MemberSurface`.
+  The engine and the payout path are untouched.
+- Frontend: Team Split (rail, CONFIG), the partner's "My team" tab, the
+  member's `/me` and `/me/team`. Mockup step folded into the build
+  (`docs/mockup-specs/HIER-1-team-split.md`); not signed off.
+- Proof: `tests_hier` + `tests_hier_api` (97 tests). Browser pass on a
+  synthetic scratch DB as Admin, second Admin, Ops, Viewer, partner and
+  two members, both themes: every tab, dialog, upload check, run,
+  approval, one-time password, downloads; a member's API answers carry
+  no senior, sibling or partner line. Found and fixed in the pass: a
+  doubled rupee sign, a take-back missing from the month's tiles, the
+  template's example rows read as real members, an empty share box read
+  as a typo.
+- NOT done: no real data touched; migration 0054 not applied to
+  `backend/db.sqlite3`; finance has not signed the split formula (seam
+  a); not merged to `mysql-copy`, not on the client's server; member
+  overrides, the recursive method, a partial-recovery take-back and a
+  member's own password change are not built.
+- Asks drafted, not sent:
+  `correspondence/2026-12-14-whatsapp-xlnc-split-asks-DRAFT.md`.
 
 ### 2026-12-14 (s116) - Grid API pushed to both; clip re-recorded; mockups built here
 

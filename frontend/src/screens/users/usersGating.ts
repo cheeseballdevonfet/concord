@@ -38,6 +38,16 @@ export function guardsFor(row: UserRow, users: UserRow[]): RowGuards {
       reason: 'You cannot change your own account - ask another admin.',
     };
   }
+  if (row.role === 'MEMBER') {
+    // HIER-1: a team member's login is made from the team list and stays a
+    // member login (users.set_role refuses both directions). It can still
+    // be switched off here.
+    return {
+      canToggleActive: true,
+      canChangeRole: false,
+      reason: 'A team member login is made on Team Split. Its role is fixed.',
+    };
+  }
   if (isLastActiveAdmin) {
     return {
       canToggleActive: false,

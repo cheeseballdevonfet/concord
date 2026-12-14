@@ -1,6 +1,6 @@
 from django.urls import path
 
-from core import quote_views, views
+from core import hier_views, quote_views, views
 
 urlpatterns = [
     path('health/', views.HealthView.as_view(), name='health'),
@@ -338,4 +338,68 @@ urlpatterns = [
     path('api-clients/<int:pk>/revoke/',
          quote_views.ApiClientRevokeView.as_view(),
          name='api-client-revoke'),
+
+    # HIER-1 (2026-12-14): a partner's own team and the split of its
+    # commission down it. Staff routes name the partner; the portal routes
+    # use the login's own partner; the member routes use the login's own
+    # member. Nothing here prices or pays: it reads stored records.
+    path('hierarchy/', hier_views.HierarchyIndexView.as_view(),
+         name='hier-index'),
+    path('hierarchy/team-template/',
+         hier_views.HierarchyTemplateView.as_view(), name='hier-template'),
+    path('hierarchy/rules/<int:rule_id>/',
+         hier_views.StaffRuleView.as_view(), name='hier-rule'),
+    path('hierarchy/rules/<int:rule_id>/decide/',
+         hier_views.HierarchyRuleDecideView.as_view(),
+         name='hier-rule-decide'),
+    path('hierarchy/<int:partner_id>/',
+         hier_views.StaffOverviewView.as_view(), name='hier-overview'),
+    path('hierarchy/<int:partner_id>/model/',
+         hier_views.HierarchyModelView.as_view(), name='hier-model'),
+    path('hierarchy/<int:partner_id>/team/',
+         hier_views.StaffTeamView.as_view(), name='hier-team'),
+    path('hierarchy/<int:partner_id>/team/upload/',
+         hier_views.StaffUploadView.as_view(), name='hier-team-upload'),
+    path('hierarchy/<int:partner_id>/team/<int:member_id>/',
+         hier_views.StaffMemberView.as_view(), name='hier-member'),
+    path('hierarchy/<int:partner_id>/rules/',
+         hier_views.StaffRulesView.as_view(), name='hier-rules'),
+    path('hierarchy/<int:partner_id>/splits/',
+         hier_views.StaffSplitsView.as_view(), name='hier-splits'),
+    path('hierarchy/<int:partner_id>/splits/run/',
+         hier_views.HierarchyRunView.as_view(), name='hier-run'),
+    path('hierarchy/<int:partner_id>/logins/',
+         hier_views.HierarchyLoginsView.as_view(), name='hier-logins'),
+    path('hierarchy/<int:partner_id>/history/',
+         hier_views.StaffHistoryView.as_view(), name='hier-history'),
+    path('hierarchy/<int:partner_id>/export/<slug:slug>/',
+         hier_views.StaffExportView.as_view(), name='hier-export'),
+
+    path('portal/team/', hier_views.PortalOverviewView.as_view(),
+         name='portal-team-overview'),
+    path('portal/team/template/', hier_views.PortalTemplateView.as_view(),
+         name='portal-team-template'),
+    path('portal/team/members/', hier_views.PortalTeamView.as_view(),
+         name='portal-team-members'),
+    path('portal/team/members/upload/',
+         hier_views.PortalUploadView.as_view(), name='portal-team-upload'),
+    path('portal/team/members/<int:member_id>/',
+         hier_views.PortalMemberView.as_view(), name='portal-team-member'),
+    path('portal/team/rules/', hier_views.PortalRulesView.as_view(),
+         name='portal-team-rules'),
+    path('portal/team/rules/<int:rule_id>/',
+         hier_views.PortalRuleView.as_view(), name='portal-team-rule'),
+    path('portal/team/splits/', hier_views.PortalSplitsView.as_view(),
+         name='portal-team-splits'),
+    path('portal/team/history/', hier_views.PortalHistoryView.as_view(),
+         name='portal-team-history'),
+    path('portal/team/export/<slug:slug>/',
+         hier_views.PortalExportView.as_view(), name='portal-team-export'),
+
+    path('member/', hier_views.MemberOverviewView.as_view(),
+         name='member-overview'),
+    path('member/statement/', hier_views.MemberStatementView.as_view(),
+         name='member-statement'),
+    path('member/statement/export/', hier_views.MemberExportView.as_view(),
+         name='member-export'),
 ]

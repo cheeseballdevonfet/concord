@@ -35,6 +35,7 @@ its next request.
 from django.db import transaction
 
 from core import batch_retire
+from core import hier_split, hier_team
 from core import hold_confirm
 from core import hold_release
 from core import (approvals, audit, calc_runs, config_service,
@@ -329,13 +330,40 @@ def _capabilities():
         '/portal (core.permissions.PORTAL_ROLES) and is refused on every '
         'internal surface by the project default '
         '(core.permissions.InternalSurface).',
-        (lambda role: role in permissions.PORTAL_ROLES)))
+        (lambda role: role == models.Role.PARTNER)))
     caps.append((
         'Partner Portal', 'ticket_resolve', 'Answer partner requests',
         'Answer a partner\'s adjustment request in words (the partner '
         'reads it verbatim); money, if owed, rides the AdjustmentEntry '
         'chain (portal.TICKET_RESOLVE_ROLES).',
         (lambda role: role in portal.TICKET_RESOLVE_ROLES)))
+
+    # HIER-1: a partner's own team and the split of its commission.
+    caps.append((
+        'Team Split', 'hier_edit', 'Set up a team and its split rules',
+        'Add, move and switch off members, upload the team list, write and '
+        'submit split rules (hier_team.HIER_EDIT_ROLES). A PARTNER login '
+        'does the same for its OWN team only.',
+        (lambda role: role in hier_team.HIER_EDIT_ROLES)))
+    caps.append((
+        'Team Split', 'hier_admin',
+        'Assign the model, approve rules, make member logins',
+        'Assign a partner its split model, approve or reject a submitted '
+        'rule (never one you wrote), and make team-member logins '
+        '(hier_team.HIER_ADMIN_ROLES).',
+        (lambda role: role in hier_team.HIER_ADMIN_ROLES)))
+    caps.append((
+        'Team Split', 'hier_run', 'Work out a cycle split',
+        'Split a partner\'s priced records down its team for a cycle '
+        '(hier_split.SPLIT_RUN_ROLES). Reads stored records; prices and '
+        'pays nothing.',
+        (lambda role: role in hier_split.SPLIT_RUN_ROLES)))
+    caps.append((
+        'Team Split', 'member_access', 'Sign in as a team member',
+        'A MEMBER login sees ONLY its own split lines and the lines of the '
+        'people under it (core.permissions.MemberSurface), and is refused '
+        'everywhere else.',
+        (lambda role: role == models.Role.MEMBER)))
 
     # Users & roles (this module's own gate).
     caps.append((
@@ -396,6 +424,7 @@ def _row(user, current_user):
         'is_superuser': user.is_superuser,
         'partner_id': user.partner_id,
         'partner_name': user.partner.name if user.partner_id else None,
+        'member_code': user.member.code if user.member_id else None,
         'is_self': current_user is not None and user.pk == current_user.pk,
         'last_login': user.last_login.isoformat() if user.last_login else None,
         'date_joined': user.date_joined.isoformat() if user.date_joined else None,
@@ -497,6 +526,13 @@ def set_role(target, new_role, actor=None):
     # Unlink it first - the belt (core.permissions) would refuse it on
     # internal surfaces anyway, but the directory must not show an outside
     # login wearing a staff role even for a moment.
+    if (new_role == models.Role.MEMBER
+            or target.role == models.Role.MEMBER
+            or getattr(target, 'member_id', None) is not None):
+        raise ValueError(
+            "A team member's login is made from the partner's team list "
+            "(Hierarchy > Logins) and keeps that role. Deactivate it "
+            "instead of changing its role.")
     if target.partner_id is not None and new_role != models.Role.PARTNER:
         raise ValueError(
             'This account is linked to partner %r - a linked login is a '
@@ -532,6 +568,11 @@ def set_partner_link(target, partner_id, actor=None):
     partner must exist. Unlinking leaves a portal login that can reach
     nothing (PortalSurface refuses an unlinked account) - the way station
     while its role is reassigned or the account deactivated."""
+    if (target.role == models.Role.MEMBER
+            or getattr(target, 'member_id', None) is not None):
+        raise ValueError(
+            "A team member's login belongs to its partner's team and "
+            "cannot be re-linked. Deactivate it instead.")
     if partner_id is None:
         if target.partner_id is None:
             return target                       # no change - no audit row

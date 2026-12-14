@@ -45,6 +45,10 @@ class Role(models.TextChoices):
     # (own-partner data) + the auth endpoints. It is a member of NO role
     # gate anywhere - adding it to one would be a propagation-map change.
     PARTNER = 'PARTNER', 'Partner'
+    # HIER-1: a person in a partner's own team (sub-broker, member, POSP).
+    # A PORTAL-side role like PARTNER: linked to its Partner AND to one
+    # HierarchyMember, it reaches only /api/member/*.
+    MEMBER = 'MEMBER', 'Team member'
 
 
 class ApprovalStep(models.TextChoices):
@@ -403,6 +407,11 @@ class User(AbstractUser):
         related_name='portal_users',
         help_text='PARTNER-PORTAL-1: the Partner this PORTAL login belongs '
                   'to. Required for the PARTNER role; NULL for staff.')
+    member = models.ForeignKey(
+        'HierarchyMember', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='logins',
+        help_text='HIER-1: the team member this MEMBER login belongs to. '
+                  'Required for the MEMBER role; NULL for everyone else.')
 
     def __str__(self):
         return '%s (%s)' % (self.username, self.role)
@@ -4002,3 +4011,276 @@ class ApiUsageDay(models.Model):
 
     def __str__(self):
         return '%s %s: %d calls' % (self.client_id, self.day, self.calls)
+
+
+# ---------------------------------------------------------------------------
+# HIER-1: the partner's own team and the split of its commission down it.
+# BRD v1.0 (2026-11-19), D-92, D-93. BeyondSure pays the PARTNER only; the
+# split is worked out and reported, never paid by Concord. Nothing here is
+# read by the engine: a split problem holds the split, never the payout.
+# ---------------------------------------------------------------------------
+
+class SplitModel(models.TextChoices):
+    GENERIC = 'GENERIC', 'One rule for the partner'
+    XLNC = 'XLNC', 'A rule per insurer and product'
+
+
+class SplitUnfilledTo(models.TextChoices):
+    """Who gets a level's share when no one in the seller's chain sits at
+    that level. Stated on every rule - never assumed."""
+    PARTNER = 'PARTNER', 'The partner keeps it'
+    SELLER = 'SELLER', 'The member who sold the policy gets it'
+
+
+class SplitRuleStatus(models.TextChoices):
+    DRAFT = 'DRAFT', 'Draft'
+    SUBMITTED = 'SUBMITTED', 'Waiting for approval'
+    APPROVED = 'APPROVED', 'Approved'
+    REJECTED = 'REJECTED', 'Rejected'
+    SUPERSEDED = 'SUPERSEDED', 'Replaced'
+
+
+class SplitStatus(models.TextChoices):
+    ESTIMATED = 'ESTIMATED', 'Estimated'
+    FINAL = 'FINAL', 'Final'
+    HOLD = 'HOLD', 'On hold'
+    CANCELLED = 'CANCELLED', 'Policy cancelled'
+    REVERSED = 'REVERSED', 'Reversed'
+
+
+class SplitHoldCode(models.TextChoices):
+    NO_SELLER = 'NO_SELLER', 'No seller code on the policy'
+    SELLER_UNKNOWN = 'SELLER_UNKNOWN', 'Seller code is not on the team list'
+    SELLER_INACTIVE = ('SELLER_INACTIVE',
+                       'Seller was not active on the policy date')
+    BROKEN_CHAIN = ('BROKEN_CHAIN',
+                    'Someone above the seller was not active on the '
+                    'policy date')
+    NO_RULE = 'NO_RULE', 'No approved split rule covers this policy'
+    NO_DATE = 'NO_DATE', 'The policy has no issue date'
+    REVERSAL_MISMATCH = ('REVERSAL_MISMATCH',
+                         'The recovery is not the full commission')
+
+
+class SplitLineKind(models.TextChoices):
+    SHARE = 'SHARE', 'Level share'
+    UNFILLED = 'UNFILLED', 'Share of a level with no one in the chain'
+    ROUNDING = 'ROUNDING', 'Rounding remainder'
+    REVERSAL = 'REVERSAL', 'Reversal'
+
+
+class HierarchySetup(models.Model):
+    """One per partner that splits its commission: which model it uses."""
+    partner = models.OneToOneField(
+        Partner, on_delete=models.PROTECT, related_name='hierarchy_setup')
+    split_model = models.CharField(
+        max_length=20, choices=SplitModel.choices)
+    default_partner_share_pct = models.DecimalField(
+        max_digits=7, decimal_places=4,
+        help_text='The share a NEW draft rule starts the partner on (D-93: '
+                  '30). A starting point only - a rule states its own.')
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        'User', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return '%s: %s' % (self.partner.name, self.split_model)
+
+
+class HierarchyMember(models.Model):
+    """A person in a partner's team. Who they report to and at what level
+    is DATED and lives on MemberPlacement."""
+    partner = models.ForeignKey(
+        Partner, on_delete=models.PROTECT, related_name='hierarchy_members')
+    code = models.CharField(
+        max_length=60, help_text='The member code, as the partner writes it.')
+    code_key = models.CharField(
+        max_length=60, help_text='The code upper-cased and trimmed: the '
+                                 'match key for the seller code on a policy.')
+    name = models.CharField(max_length=200)
+    designation = models.CharField(max_length=100, blank=True)
+    email = models.CharField(max_length=254, blank=True)
+    mobile = models.CharField(max_length=20, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['partner_id', 'code_key']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['partner', 'code_key'],
+                name='hier_member_code_unique_per_partner'),
+        ]
+
+    def __str__(self):
+        return '%s %s' % (self.code, self.name)
+
+
+class MemberPlacement(models.Model):
+    """Where a member sits from a date: parent and level. A member is
+    active on a day when a placement covers it. effective_to is the first
+    day NOT covered; NULL = still running."""
+    member = models.ForeignKey(
+        HierarchyMember, on_delete=models.PROTECT, related_name='placements')
+    parent = models.ForeignKey(
+        HierarchyMember, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='child_placements',
+        help_text='NULL = reports straight to the partner.')
+    level = models.PositiveIntegerField(
+        help_text='1 = directly under the partner. A child is always at a '
+                  'higher number than its parent.')
+    effective_from = models.DateField()
+    effective_to = models.DateField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        'User', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['member_id', 'effective_from']
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(level__gte=1),
+                name='hier_placement_level_at_least_1'),
+        ]
+
+    def __str__(self):
+        return '%s L%s from %s' % (self.member_id, self.level,
+                                   self.effective_from)
+
+
+class SplitRule(models.Model):
+    """One dated version of how a partner's commission divides by level.
+    insurer + product empty = the partner-wide rule. Versioned: an approved
+    rule is never edited, a change is a new version."""
+    partner = models.ForeignKey(
+        Partner, on_delete=models.PROTECT, related_name='split_rules')
+    insurer = models.ForeignKey(
+        'Insurer', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='+')
+    product = models.CharField(
+        max_length=20, choices=ProductLine.choices, blank=True)
+    effective_from = models.DateField()
+    version_no = models.PositiveIntegerField()
+    status = models.CharField(
+        max_length=20, choices=SplitRuleStatus.choices,
+        default=SplitRuleStatus.DRAFT)
+    unfilled_to = models.CharField(
+        max_length=20, choices=SplitUnfilledTo.choices)
+    note = models.CharField(max_length=500, blank=True)
+    created_by = models.ForeignKey(
+        'User', on_delete=models.PROTECT, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    submitted_by = models.ForeignKey(
+        'User', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='+')
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    decided_by = models.ForeignKey(
+        'User', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='+')
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ['partner_id', '-effective_from', '-version_no']
+
+    def __str__(self):
+        return 'rule %s v%s (%s)' % (self.partner_id, self.version_no,
+                                     self.status)
+
+
+class SplitRuleLine(models.Model):
+    """One level's share of the partner's commission. Level 0 is the
+    partner itself. The lines of a rule add up to exactly 100."""
+    rule = models.ForeignKey(
+        SplitRule, on_delete=models.CASCADE, related_name='lines')
+    level = models.PositiveIntegerField()
+    share_pct = models.DecimalField(max_digits=7, decimal_places=4)
+
+    class Meta:
+        ordering = ['rule_id', 'level']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['rule', 'level'],
+                name='split_rule_line_one_per_level'),
+        ]
+
+
+class PolicySplit(models.Model):
+    """The split of ONE commission record. base_amount is the record's
+    commission before GST and TDS (gross_referral, D-92) as read when the
+    split was worked out."""
+    commission_record = models.OneToOneField(
+        CommissionRecord, on_delete=models.PROTECT, related_name='split')
+    partner = models.ForeignKey(
+        Partner, on_delete=models.PROTECT, related_name='policy_splits')
+    cycle_month = models.DateField()
+    status = models.CharField(max_length=20, choices=SplitStatus.choices)
+    hold_code = models.CharField(
+        max_length=30, choices=SplitHoldCode.choices, blank=True)
+    hold_detail = models.CharField(max_length=300, blank=True)
+    base_amount = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True)
+    rule = models.ForeignKey(
+        SplitRule, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='splits')
+    seller = models.ForeignKey(
+        HierarchyMember, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='sold_splits')
+    seller_code = models.CharField(max_length=60, blank=True)
+    chain_as_of = models.DateField(null=True, blank=True)
+    chain_frozen_at = models.DateTimeField(null=True, blank=True)
+    computed_at = models.DateTimeField(auto_now=True)
+    finalized_at = models.DateTimeField(null=True, blank=True)
+    reversed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['partner_id', 'cycle_month', 'pk']
+
+    def __str__(self):
+        return 'split of record %s (%s)' % (self.commission_record_id,
+                                            self.status)
+
+
+class SplitChainMember(models.Model):
+    """The seller's chain as it stood on the policy date, kept on the
+    split the first time it is read: a later team change moves no old
+    money."""
+    split = models.ForeignKey(
+        PolicySplit, on_delete=models.CASCADE, related_name='chain')
+    member = models.ForeignKey(
+        HierarchyMember, on_delete=models.PROTECT, related_name='chain_links')
+    level = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ['split_id', 'level']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['split', 'member'],
+                name='split_chain_member_once'),
+        ]
+
+
+class SplitLine(models.Model):
+    """One amount of one split. member NULL = the partner's own line.
+    cycle_month is the cycle the line counts in: the policy's cycle, or the
+    recovery cycle for a reversal."""
+    split = models.ForeignKey(
+        PolicySplit, on_delete=models.CASCADE, related_name='lines')
+    member = models.ForeignKey(
+        HierarchyMember, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='split_lines')
+    level = models.PositiveIntegerField()
+    share_pct = models.DecimalField(max_digits=7, decimal_places=4)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    kind = models.CharField(max_length=20, choices=SplitLineKind.choices)
+    cycle_month = models.DateField()
+    reverses = models.ForeignKey(
+        'self', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='reversals')
+
+    class Meta:
+        ordering = ['split_id', 'kind', 'level', 'pk']

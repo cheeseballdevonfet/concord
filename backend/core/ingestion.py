@@ -88,7 +88,13 @@ ATTRIBUTE_FIELDS = ('type_of_policy', 'plan_sub_type', 'plan_name',
                     # says what the Remark beside it IS (see
                     # DESCRIBED_REMARKS below). Captured only when a
                     # template maps them; no earlier template does.
-                    'age', 'remark_description')
+                    'age', 'remark_description',
+                    # HIER-1 (D-93, Pooja 2026-12-10: every policy row will
+                    # carry the code of the member who sold it). Captured
+                    # only when a template maps the column; it keys no rate
+                    # and feeds nothing in the engine - core.hier_split
+                    # reads it AFTER the calculation, for the team split.
+                    'seller_code')
 
 # D-86: a DESCRIBED remark. Finance's August file answers "how many
 # passengers" by writing 'Passengers' under Discription and the figure under

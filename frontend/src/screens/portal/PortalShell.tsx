@@ -1,6 +1,8 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../api/auth';
 import { G } from '../../lib/glyphs';
+import { teamClient } from '../team-split/teamSplitClient';
 import './portal.css';
 
 // PARTNER-PORTAL-1: the partner-facing chrome. Deliberately NOT the internal
@@ -10,6 +12,17 @@ import './portal.css';
 export function PortalShell() {
   const { state, logout } = useAuth();
   const user = state.status === 'authed' ? state.user : null;
+  // HIER-1: the My team tab shows only for a partner BeyondSure switched
+  // team split on for. A failed read just leaves the tab out.
+  const [hasTeam, setHasTeam] = useState(false);
+  useEffect(() => {
+    let live = true;
+    teamClient({ kind: 'portal' }).overview()
+      .then((o) => { if (live) setHasTeam(o.setup !== null); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, []);
+  const wide = useLocation().pathname.startsWith('/portal/team');
   return (
     <div className="pp-shell">
       <header className="pp-bar">
@@ -26,6 +39,12 @@ export function PortalShell() {
             'pp-tab' + (isActive ? ' active' : '')}>
             Adjustments &amp; requests
           </NavLink>
+          {hasTeam ? (
+            <NavLink to="/portal/team" className={({ isActive }) =>
+              'pp-tab' + (isActive ? ' active' : '')}>
+              My team
+            </NavLink>
+          ) : null}
         </nav>
         <div className="pp-id">
           <span className="pp-id-name">{user?.partner_name ?? user?.name}</span>
@@ -35,7 +54,7 @@ export function PortalShell() {
           </button>
         </div>
       </header>
-      <main className="pp-main">
+      <main className={'pp-main' + (wide ? ' ts-wide' : '')}>
         <Outlet />
       </main>
       <footer className="pp-foot">

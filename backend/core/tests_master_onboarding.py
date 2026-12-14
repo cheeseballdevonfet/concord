@@ -780,9 +780,10 @@ class BatchDetailCapabilityFlagTests(APITestCase):
             'can_edit_partners': partners.PARTNER_EDIT_ROLES,
         }
         for i, (role, _label) in enumerate(models.Role.choices):
-            if role == models.Role.PARTNER:
-                # PARTNER-PORTAL-1: a portal login is refused on this whole
-                # surface by the project default (swept in tests_portal).
+            if role in (models.Role.PARTNER, models.Role.MEMBER):
+                # PARTNER-PORTAL-1 / HIER-1: a portal or member login is
+                # refused on this whole surface by the project default
+                # (swept in tests_portal and tests_hier_api).
                 continue
             data = self._detail_as(role, 'flag-u%d' % i)
             for flag, roles in expected_source.items():

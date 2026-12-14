@@ -146,8 +146,9 @@ class UsersApiTests(APITestCase):
                 seen += 1
                 # PARTNER-PORTAL-1: portal_access is the ONE capability an
                 # admin does not hold - an admin is not a portal login. The
-                # fence row is asserted exactly in tests_portal.
-                if cap['key'] != 'portal_access':
+                # fence row is asserted exactly in tests_portal. HIER-1:
+                # the same holds for member_access (tests_hier_api).
+                if cap['key'] not in ('portal_access', 'member_access'):
                     self.assertTrue(cap['allow']['ADMIN'], cap['key'])
                 self.assertFalse(cap['allow']['VIEWER'], cap['key'])
         # Every capability the matrix declares was actually visited.

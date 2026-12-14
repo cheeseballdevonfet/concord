@@ -63,7 +63,9 @@ export function UserTable({
                         if (next !== row.role) onRequestRole(row, next);
                       }}
                     >
-                      {roleOptions.map((o) => (
+                      {/* HIER-1: Team member is never assigned here - a
+                          member login is made from the team list. */}
+                      {roleOptions.filter((o) => o.value !== 'MEMBER').map((o) => (
                         <option key={o.value} value={o.value}>{o.label}</option>
                       ))}
                     </select>

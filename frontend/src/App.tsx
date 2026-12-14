@@ -29,6 +29,10 @@ import { Adjustments } from './screens/adjustments/Adjustments';
 import { PortalShell } from './screens/portal/PortalShell';
 import { PortalOverview } from './screens/portal/Overview';
 import { PortalAdjustments } from './screens/portal/PortalAdjustments';
+import { PortalTeam } from './screens/portal/PortalTeam';
+import { MemberShell } from './screens/member/MemberShell';
+import { MemberStatement } from './screens/member/MemberStatement';
+import { TeamSplit } from './screens/team-split/TeamSplit';
 import { NAV_ITEMS } from './shell/nav';
 
 // How long each brand moment holds before fading (ms). The boot hold waits out
@@ -74,8 +78,21 @@ export function App() {
         <Route element={<PortalShell />}>
           <Route path="/portal" element={<PortalOverview />} />
           <Route path="/portal/adjustments" element={<PortalAdjustments />} />
+          <Route path="/portal/team" element={<PortalTeam />} />
         </Route>
         <Route path="*" element={<Navigate to="/portal" replace />} />
+      </Routes>
+    );
+  } else if (state.status === 'authed' && state.user.role === 'MEMBER') {
+    // HIER-1: a team member's login gets its own two pages and nothing
+    // else (the server's MemberSurface is the fence; this mirrors it).
+    content = (
+      <Routes>
+        <Route element={<MemberShell />}>
+          <Route path="/me" element={<MemberStatement scope="own" />} />
+          <Route path="/me/team" element={<MemberStatement scope="team" />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/me" replace />} />
       </Routes>
     );
   } else if (state.status === 'authed') {
@@ -93,6 +110,7 @@ export function App() {
           <Route path="/mis-mappings" element={<MisMappings />} />
           <Route path="/vendor-sync" element={<VendorSync />} />
           <Route path="/grid-api" element={<GridApi />} />
+          <Route path="/team-split" element={<TeamSplit />} />
           <Route path="/partners" element={<Partners />} />
           <Route path="/calc-config" element={<CalcConfig />} />
           <Route path="/payout" element={<MasterPayout />} />

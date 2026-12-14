@@ -867,3 +867,58 @@
   the uploader - statement_withdraw.can_withdraw (MIS_UPLOAD_ROLES) and
   batch_retire.can_retire (ingestion.CLOSURE_ROLES); both screens read the
   server's `can`, and users._capabilities states the uploader clause.
+- HIER-1 team split (2026-12-14, D-96):
+    - user role (Role) gained MEMBER -> migration 0054 (User.role choices,
+      User.member FK) -> permissions.PORTAL_ROLES (PARTNER, MEMBER: the
+      default InternalSurface refuses both) + permissions.MemberSurface
+      (the ONLY class that lets a member in) -> views._user_payload
+      (member_id, member_code) -> users.py (portal_access is PARTNER only;
+      the matrix row member_access; set_role and set_partner_link refuse a
+      MEMBER account; _row.member_code) -> api/types.ts Role + Me + UserRow
+      -> App.tsx (a MEMBER gets /me and /me/team and nothing else) ->
+      screens/users/usersGating.ts + UserTable.tsx (a member row: role
+      fixed, never offered as a role option). A member account is made ONLY
+      by hier_reports.make_logins. Tests that pin the role set:
+      tests.py, tests_grid_month_load.py, tests_api_users.py,
+      tests_master_onboarding.py.
+    - who may do what: hier_team.HIER_EDIT_ROLES (Ops, Admin; also the
+      partner's own login on its own team) + HIER_ADMIN_ROLES (Admin:
+      switch on, model, logins) + hier_split.SPLIT_RUN_ROLES (the edit
+      roles, staff only) + hier_rules.can_approve (an Admin who neither
+      wrote nor sent the rule) -> users.py matrix rows hier_edit /
+      hier_admin / hier_run -> each API answer's `can` block ->
+      teamSplitLogic.ruleActions + the panels. The screens read the
+      server's `can`; they declare no role list.
+    - models.SplitModel (GENERIC / XLNC) -> HierarchySetup.split_model ->
+      hier_team._setup_dict (label) -> teamSplitClient.SplitModelValue ->
+      TeamWorkspace ModelDialog + TeamSplit SwitchOnDialog + RulesPanel
+      (the insurer and product pickers show for XLNC only).
+    - models.SplitUnfilledTo (PARTNER / SELLER) -> SplitRule.unfilled_to
+      (required, no default) -> hier_rules.rule_dict (label) ->
+      hier_split.split_amounts -> RulesPanel RuleDialog radio.
+    - models.SplitRuleStatus (DRAFT / SUBMITTED / APPROVED / REJECTED /
+      SUPERSEDED) -> hier_rules (every transition) -> rule_dict status +
+      label -> teamSplitLogic.ruleActions + inForce -> RulesPanel chips.
+    - models.SplitStatus (ESTIMATED / FINAL / HOLD / CANCELLED / REVERSED)
+      -> hier_split.run (the ONE writer) -> cycle_summary.by_status (every
+      member, in order) -> SplitsPanel filter chips + status chip ->
+      MemberStatement chip -> hier_reports splits / statement workbooks.
+    - models.SplitHoldCode (seven codes) -> hier_split.run -> PolicySplit
+      .hold_code -> cycle_summary.holds (label) -> SplitsPanel hold panel
+      and row detail -> the splits workbook. A new code needs a test in
+      tests_hier and nothing in the UI (it prints the server's label).
+    - models.SplitLineKind (SHARE / UNFILLED / ROUNDING / REVERSAL) ->
+      hier_split (lines) -> cycle_rows line label + reading order ->
+      SplitsPanel detail table -> member_statement (a member never gets a
+      ROUNDING line; it is the partner's).
+    - audit actions `hier_*` (16): the constants in hier_team / hier_rules
+      / hier_split / hier_reports -> hier_reports.ACTION_LABELS (the
+      Changes tab and the changes workbook) -> api/types.ts AuditAction ->
+      screens/audit/auditActionMeta.ts KNOWN. A new action needs all four.
+    - the seller code: ingestion.ATTRIBUTE_FIELDS 'seller_code' ->
+      policy.product_attributes['seller_code'] ->
+      hier_split.SELLER_ATTRIBUTE. Ops map the column in the template
+      editor; nothing else names the key.
+    - the team Excel: hier_team.HEADER_ALIASES (what an upload reads) +
+      TEMPLATE_HEADERS (what the template and the team download write).
+      Keep them in step; tests_hier reads the template back.
