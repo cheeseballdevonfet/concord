@@ -11,6 +11,10 @@ books' quirks verified first-hand s23/s24 + this session:
   - a dash/blank cell is an ABSENT cell (HOLD), NEVER a 0-cell; an
     explicit 0 is a real 0.00 payout;
   - hidden sheets (Life_Regular) are real grid content;
+  - a hidden ROW or COLUMN inside a sheet is NOT (VOLUME-GRIDS-1, s116):
+    the 85% volume health sheet keeps superseded insurer rows and its
+    fresh columns hidden beside the live ones. A rate or an insurer list
+    on a cell the sheet does not show is refused, never loaded;
   - per-product insurer CATEGORY LISTS live in header cells;
   - '#REF!' and other artifacts must surface as findings, not numbers.
 
@@ -56,6 +60,8 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 import openpyxl
 from django.db import transaction
+from openpyxl.utils import column_index_from_string
+from openpyxl.utils.cell import coordinate_from_string
 
 from core import models, motor_basis
 # Representation VOCABULARY only (single source). The DISPLAYED math here
@@ -237,6 +243,54 @@ def displayed_rate(parsed):
 # Block parsing (declarative spec -> ParsedBlock)
 # ---------------------------------------------------------------------------
 
+# A column narrower than one character or a row under one point shows
+# nothing: books collapse a column to hide it without setting the flag.
+_MIN_SHOWN_WIDTH = 1
+_MIN_SHOWN_HEIGHT = 1
+
+
+def sheet_shown_state(ws):
+    """What one worksheet does NOT show, read once: the column spans and
+    the rows that are hidden or collapsed. Sheet-level hiding is a
+    separate matter (parse_book reports it; a hidden sheet is content)."""
+    columns = []
+    for key, dim in ws.column_dimensions.items():
+        low = dim.min or column_index_from_string(key)
+        high = dim.max or low
+        if dim.hidden:
+            columns.append((low, high, 'a hidden column'))
+        elif dim.width is not None and dim.width < _MIN_SHOWN_WIDTH:
+            columns.append((low, high, 'a column collapsed to width %s'
+                            % dim.width))
+    rows = {}
+    for number, dim in ws.row_dimensions.items():
+        if dim.hidden:
+            rows[number] = 'a hidden row'
+        elif dim.height is not None and dim.height < _MIN_SHOWN_HEIGHT:
+            rows[number] = 'a row collapsed to height %s' % dim.height
+    return columns, rows
+
+
+def not_shown_reason(shown_state, coord):
+    """'' when the sheet shows this cell; else why it does not."""
+    columns, rows = shown_state
+    letter, row = coordinate_from_string(coord)
+    index = column_index_from_string(letter)
+    reasons = [why for low, high, why in columns if low <= index <= high]
+    if row in rows:
+        reasons.append(rows[row])
+    return ' and '.join(reasons)
+
+
+def _not_shown_finding(where, why, raw):
+    return Finding(
+        SEV_BLOCKING, 'cell_not_shown', where,
+        'the sheet does not show this cell (it is on %s) but it holds %r '
+        '- a value nobody can see on the sheet is never loaded; unhide it '
+        'in the source file, or take the row / column out of the book '
+        'shape' % (why, raw if not isinstance(raw, str) else raw[:60]))
+
+
 def _merge_key(block, table, row_frag, col_frag, where, findings):
     row_frag = dict(row_frag)
     col_frag = dict(col_frag)
@@ -300,7 +354,8 @@ def parse_block(ws, spec_block):
                 're-verify the whole block spec' % (want, actual)))
             return block
 
-    absent = errors = 0
+    shown_state = sheet_shown_state(ws)
+    absent = errors = not_shown = 0
     for table in spec_block.get('tables', ()):
         for row, row_frag in table['rows'].items():
             for col, col_frag in table['columns'].items():
@@ -311,6 +366,12 @@ def parse_block(ws, spec_block):
                 kind, pct, note = parse_rate_value(raw)
                 if kind == 'absent':
                     absent += 1
+                    continue
+                hidden_why = not_shown_reason(shown_state, coord)
+                if hidden_why:
+                    not_shown += 1
+                    block.findings.append(
+                        _not_shown_finding(where, hidden_why, raw))
                     continue
                 if kind == 'error':
                     errors += 1
@@ -338,7 +399,14 @@ def parse_block(ws, spec_block):
         entries = []
         for coord, member_value in mspec['cells'].items():
             where = '%s!%s' % (spec_block['sheet'], coord)
-            for token in split_insurer_list(ws[coord].value):
+            tokens = split_insurer_list(ws[coord].value)
+            hidden_why = not_shown_reason(shown_state, coord)
+            if tokens and hidden_why:
+                not_shown += 1
+                block.findings.append(_not_shown_finding(
+                    where, hidden_why, ws[coord].value))
+                continue
+            for token in tokens:
                 entries.append((token, member_value, where))
         block.memberships.append(ParsedMembership(
             name=mspec['name'], source_field=mspec['source_field'],
@@ -349,6 +417,7 @@ def parse_block(ws, spec_block):
         'cells': len(block.cells),
         'absent_cells': absent,
         'error_cells': errors,
+        'not_shown_cells': not_shown,
         'text_rate_cells': sum(1 for c in block.cells if c.from_text),
         'membership_entries': sum(
             len(m.entries) for m in block.memberships),

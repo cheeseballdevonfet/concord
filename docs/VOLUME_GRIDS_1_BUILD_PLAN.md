@@ -140,9 +140,9 @@ column G has zero width: it shows portability and renewal only. In the
 all-lines 85% volume book every sheet but Life_Grids is hidden. Read
 as shown, the two-row and the 27% findings below do not arise (G8,
 G9). The motor finding below comes from a hidden sheet and is not
-re-read. The loader reads hidden rows and columns like any other, so a
-book shape for the volume books must name only the rows the sheet
-shows.
+re-read. Since the same day the loader refuses a rate or an insurer
+list on a cell the sheet does not show (`cell_not_shown`), so a book
+shape for the volume books can only name rows the sheet shows.
 
 **Slab cells.** Every rate cell on both "Partner Slab Grid" sheets is
 formatted 0.0% (health 104 cells, motor 120). Each is a formula: a hidden

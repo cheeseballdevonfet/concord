@@ -4800,6 +4800,18 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-12-14 (s116) - GRID-HIDDEN-1: the loader refuses a value the sheet does not show
+
+Tanish: "Yes, add it". `grid_loader.parse_block` now raises a BLOCKING
+`cell_not_shown` for a rate or an insurer list on a hidden row, a hidden
+column, or a row / column collapsed under one unit, and does not parse
+it; a block with one cannot become a draft. A hidden sheet is unchanged
+(read, reported). Measured first on all nine declared books: zero cells
+refused, so no blessed load changes. On the 85% volume health sheet it
+reads E7 and refuses the hidden Tata AIG and Nivabupa rows and the
+collapsed fresh column. Engine region untouched. Dossier entry written.
+Gates: 3548 backend tests.
+
 ### 2026-12-14 (s116) - Her further replies; two grid asks rested on hidden cells
 
 Second screenshot transcribed into the same RAW file; D-100, six index

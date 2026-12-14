@@ -6269,3 +6269,52 @@ and no slab cell is active until the books are approved and loaded.
 RED PROOF: reverting rate_resolver.py alone fails ResolverTests (the slab
 cell is never matched) and SlabSheetThroughTheLoaderTests; verified by
 scripts/fix_proof.py.
+
+## 2026-12-14 (s116) - GRID-HIDDEN-1: a value the sheet does not show is never loaded
+
+FILES: backend/core/grid_loader.py, backend/core/tests_grid_hidden_cells.py
+
+TOUCHED: grid_loader.parse_block (a rate cell or an insurer-list cell on
+a hidden row, a hidden column, or a row / column collapsed under one unit
+is a BLOCKING `cell_not_shown` finding and is not parsed); new
+sheet_shown_state and not_shown_reason; stats gain not_shown_cells.
+Found 2026-12-14: the 85% volume health sheet keeps three superseded
+insurer rows and both fresh columns hidden, and two asks went to the
+client on them.
+
+1. THE GENERAL RULE. The loader takes a value from a book only when the
+sheet shows the cell it is in.
+
+2. ADJACENT INPUTS, measured by the tests (tests_grid_hidden_cells): a
+hidden row refuses its rates and its insurer list; a hidden column
+refuses; a column of width 0.09 with no hidden flag refuses; a hidden
+span D:F covers every column in it; a row of height 0.5 refuses; a cell
+hidden both ways names both; an empty or dash cell on a hidden row is
+nothing to refuse; a narrow column (width 4) and a short row (height 12)
+are read; hidden rows and columns outside the book shape change nothing;
+a block with a refused cell cannot become a draft (no version, no cell
+written). On the real 85% volume health sheet: E7 is read (shown 12),
+E10, E13, G7, G10, G13 are refused. On all nine declared books (July,
+May-June, April, May-June motor, the two slab books): zero refusals, so
+no load that was blessed changes.
+
+3. THE SAME VALUE ELSEWHERE. One reader: parse_block is the only place a
+book cell becomes a rate or a membership entry. parse_book, the Grid
+Loads screen (grid_month_load), grid_dryrun_lint and grid_load_books all
+go through it. A hidden SHEET is a different matter and is unchanged: it
+is read and reported (Life_Regular is real content).
+
+4. SURVIVES REGENERATION. Nothing is stored. The check runs at every
+parse, so a new month's book is checked when it is staged. A book
+re-saved with a row unhidden has a new md5 and needs its pin re-taken,
+as any changed book does.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds. Too strict (a
+real rate on a row hidden on purpose): the block refuses to load and
+names the cell; nothing is priced from it. Too lax (a way of hiding it
+does not know, such as white text): the cell loads as it did before this
+change, still under the anchors and the cell-by-cell proof. It adds
+refusals and removes none.
+
+RED PROOF: reverting grid_loader.py alone fails tests_grid_hidden_cells;
+verified by scripts/fix_proof.py.

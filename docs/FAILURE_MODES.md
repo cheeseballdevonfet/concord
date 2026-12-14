@@ -518,8 +518,10 @@ on HIDDEN rows and columns as live, and two asks went to the client on
 them (an insurer "in two rows"; a fresh rate in a column the sheet
 does not show). Drawing the sheet as Excel shows it found neither.
 Before saying what a client sheet says: list its hidden rows, hidden
-columns and zero-width columns, and read it without them. CONVENTION;
-the grid loader reads hidden rows and columns like any other.
+columns and zero-width columns, and read it without them. CONVENTION
+for a review; ENFORCED for a load since the same day: the grid loader
+refuses a rate or an insurer list on a cell the sheet does not show
+(`cell_not_shown`, `backend/core/tests_grid_hidden_cells.py`).
 
 ### WR-5: The large-file edit rule
 IN FORCE since s22. `backend/core/models.py` and
