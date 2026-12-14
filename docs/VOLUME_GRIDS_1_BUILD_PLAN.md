@@ -142,5 +142,6 @@ TP; school bus; three-wheeler TP; health for four insurers), 0.00% format.
 
 ## Next step
 
-Put G1 to G5 to Pooja
-(`correspondence/2026-12-14-whatsapp-pooja-volume-grids-asks-DRAFT.md`).
+G1 to G5 went to Pooja 2026-12-14
+(`correspondence/2026-12-14-whatsapp-pooja-volume-grids-asks-SENT.md`).
+Wait for her answers.

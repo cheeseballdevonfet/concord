@@ -1,6 +1,8 @@
-# WhatsApp to Pooja - volume grids, five technical asks - DRAFT
+# WhatsApp to Pooja - volume grids, five technical asks - SENT
 
-> **STATUS: DRAFT. NOT SENT.** Tanish sends it himself. Rests on
+> **STATUS: SENT 2026-12-14 by Tanish** (his word: "mail and whatsapp
+> message sent with appropriate attachments"). The sent copy itself is not
+> on file; this is the text as drafted. Rests on
 > `docs/VOLUME_GRIDS_1_BUILD_PLAN.md` gates G1 to G5.
 
 **Subject:** WhatsApp

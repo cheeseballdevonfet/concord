@@ -93,4 +93,8 @@ Each slice ships with tests that `fix_proof` proves red without the fix.
 
 ## Next step
 
-Tanish: push and deploy, set `BEYOND_API_TOKEN` on the server, make a key and hand it to Srinivas directly (`docs/GRID_API_DEMO_RUNBOOK.md`). Send the spec and the four asks (`correspondence/2026-12-14-mail-grid-api-ready-DRAFT.md`). Put G3 to Pooja.
+Pushed to both repositories 2026-12-14. Srinivas: pull ac30e6d, migrate,
+set `BEYOND_API_TOKEN`; their Admin makes the key
+(`docs/GRID_API_DEMO_RUNBOOK.md`). The spec and the four asks were SENT
+2026-12-14 (`correspondence/2026-12-14-mail-grid-api-ready-SENT.md`).
+Put G3 to Pooja.

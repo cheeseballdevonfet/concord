@@ -1265,10 +1265,10 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   workbooks in `client_data/grids_OND_2026-12-10/`; the 17 statements in
   the second zip are byte-identical to files already held. Nothing loaded.
   Plan: `docs/VOLUME_GRIDS_1_BUILD_PLAN.md`.
-  DRAFT, NOT SENT: five technical asks,
-  `correspondence/2026-12-14-whatsapp-pooja-volume-grids-asks-DRAFT.md`,
+  SENT 2026-12-14 (Tanish's word): five technical asks,
+  `correspondence/2026-12-14-whatsapp-pooja-volume-grids-asks-SENT.md`,
   ask_check clean.
-  NOW-AWAITING: Tanish's send; Rashi's approval.
+  NOW-AWAITING: Pooja's five answers; Rashi's approval.
 - 2026-12-10 11:00 - RECEIVED (WhatsApp, screenshot): Pooja answers the
   three XLNC asks - "1. yes 2. They will share the excel 3. we will keep
   default as 30% to him 70% sharing to each level. + partner can customise
@@ -1280,13 +1280,14 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   the gitignored `client_data/beyond_api_token.txt`).
   `correspondence/2026-12-11-srinivas-mail-lead-api-RAW.md`. Both calls
   answer 200. GRID-API-1 built on it (D-94).
-  DRAFT, NOT SENT: the Grid API is ready, with the switch-on steps (pull
+  SENT 2026-12-14 (Tanish's word, with the spec and the clip): the Grid
+  API is ready, with the switch-on steps (pull
   ac30e6d, migrate, rebuild, restart, set `BEYOND_API_TOKEN`, an Admin
   makes the key), the spec, the clip and four asks (business type, OD
   premium, PPT, the INSJITO / VICTRY code),
-  `correspondence/2026-12-14-mail-grid-api-ready-DRAFT.md`, ask_check
-  clean. NOTHING SENT. No key exists on production; none is handed over.
-  NOW-AWAITING: Tanish's demo and send; Srinivas's pull.
+  `correspondence/2026-12-14-mail-grid-api-ready-SENT.md`, ask_check
+  clean. No key exists on production; none is handed over.
+  NOW-AWAITING: Srinivas's pull and his four answers; Tanish's demo.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -4253,7 +4254,7 @@ their recalibration into the same commit.>
   code": origin d39f608..b8b46a6, and their repository 7e86699..ac30e6d
   (CLIENT-FORK-1). Render is suspended, so nothing deployed there.
   OPEN: Srinivas's pull, migrate and `BEYOND_API_TOKEN` on production; an
-  Admin there makes the key; the mail to Srinivas (drafted); G3 (what the
+  Admin there makes the key; his four answers (mail SENT 2026-12-14); G3 (what the
   partner is shown) to Pooja. SCREEN SIGNED OFF 2026-12-14 as built
   (Tanish: "Yes, signed off"; D-95, the screen and clip stood as the
   mockup).]
@@ -4265,7 +4266,7 @@ their recalibration into the same commit.>
   `docs/VOLUME_GRIDS_1_BUILD_PLAN.md`. Books reviewed 2026-12-14: the 85%
   rates equal July, health and motor rows regrouped, slab cells show one
   decimal, the BimaFirst grid is a different shape. Eleven gates, G7
-  closed. Five asks to Pooja drafted, not sent; G8 to G10 wait for a
+  closed. Five asks to Pooja SENT 2026-12-14; G8 to G10 wait for a
   second round.
 - FINPICK-GST-1 (P1, opened 2026-10-30, D-90): FINPICK moves from GST
   registered to Non-GST. NOT APPLIED. CHECKED on hosted 2026-10-30
@@ -4784,6 +4785,10 @@ gaps fixed in the runbook: the rail says CONFIG, a new key shows no
 calls until one is made, and the on-screen curl does not paste into
 PowerShell (a tested PowerShell call is now in the runbook). Not
 covered: typing the Admin password.
+
+**Sent, by Tanish (his word, same day).** The mail to Srinivas with the
+spec and the clip, and the WhatsApp to Pooja with the five volume-grid
+asks. Both drafts renamed -SENT; the sent copies are not on file.
 
 **Also.** A Grid API section in `docs/USER_GUIDE.md`. The runbook names
 production, not Render. The mail draft to Srinivas carries the switch-on

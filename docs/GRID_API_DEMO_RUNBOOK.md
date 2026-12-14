@@ -62,8 +62,8 @@ Production is BeyondSure's own server, fed from their GitHub repository.
    Without it only the "Beyond leads" tab is off; the API itself works.
 4. An Admin there opens Grid API > API keys and makes the key for the
    Beyond platform. It is their key on their server: nothing to hand over.
-5. Send him `docs/GRID_API_SPEC.md` with the draft
-   `correspondence/2026-12-14-mail-grid-api-ready-DRAFT.md`.
+5. The spec, the clip and these steps went to him by mail 2026-12-14:
+   `correspondence/2026-12-14-mail-grid-api-ready-SENT.md`.
 
 ## Already done on this machine, still to do on a server
 

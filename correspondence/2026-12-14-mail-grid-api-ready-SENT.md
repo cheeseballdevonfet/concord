@@ -1,9 +1,10 @@
-# Mail to Srinivas - the Grid API is ready - DRAFT
+# Mail to Srinivas - the Grid API is ready - SENT
 
-> **STATUS: DRAFT. NOT SENT.** Tanish sends it himself, from his own
-> mailbox, on the Grid API thread. Attach `docs/GRID_API_SPEC.md` and the
-> clip `client_data/grid_api_demo/concord-grid-api-explainer.webm` (22 MB;
-> a Drive link if the mailbox refuses it).
+> **STATUS: SENT 2026-12-14 by Tanish** (his word: "mail and whatsapp
+> message sent with appropriate attachments"). Attachments named in the
+> draft: `docs/GRID_API_SPEC.md` and the clip
+> `client_data/grid_api_demo/concord-grid-api-explainer.webm`. The sent
+> copy itself is not on file; this is the text as drafted.
 > The code is already on their repository (ac30e6d, pushed 2026-12-14).
 > No key is sent: an Admin makes it on their own server.
 
