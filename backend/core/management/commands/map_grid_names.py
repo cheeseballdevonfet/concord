@@ -107,9 +107,28 @@ class Command(BaseCommand):
                 raise CommandError('--actor %r: no such user.'
                                    % options['actor'])
 
-        pairs = []
+        pairs, skipped = [], []
         for product in products:
-            pairs.extend(grid_name_maps.pairs_for(product))
+            for pair in grid_name_maps.pairs_for(product):
+                # A table of a grid type this month does not have (the
+                # volume grid's rows) is not a refusal: its pairs wait for
+                # that grid, and the rest of the set still applies.
+                if ((pair.product, pair.table)
+                        in grid_name_maps.OPTIONAL_TABLES
+                        and not models.MembershipTable.objects.filter(
+                            product=pair.product, name=pair.table,
+                            is_archived=False,
+                            effective_month__lte=month).exists()):
+                    skipped.append(pair)
+                    continue
+                pairs.append(pair)
+        for key in sorted({(p.product, p.table) for p in skipped}):
+            self.stdout.write(
+                '  skipped  %s / %s: %d pair(s) - no such table is in '
+                'force for %s (that grid type is not loaded); nothing to '
+                'map yet' % (key[0], key[1],
+                             sum(1 for p in skipped
+                                 if (p.product, p.table) == key), month))
         if not pairs:
             self.stdout.write(self.style.WARNING(
                 'No pairs declared for %s - core/grid_name_maps.py carries '

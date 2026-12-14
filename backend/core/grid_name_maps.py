@@ -808,6 +808,110 @@ PAIRS = PAIRS + [
 
 
 # ---------------------------------------------------------------------------
+# HEALTH - health_volume_row, the VOLUME grid's own rows (VOLUME-GRIDS-1,
+# 2026-12-15). The volume books regroup the insurers (grid_slab_specs:
+# Raheja sits with Manipal Cigna, Niva Bupa in the cluster), so the volume
+# grid has its own table and its own tokens (VROW_*); nothing here touches
+# health_rate_row.
+#
+# EACH PLAIN PAIR is (canonical name, the volume books' own spelling, the
+# row that spelling sits in). The canonical names are the ones the standard
+# pairs above already carry, plus IndusInd, which the volume cluster row
+# names and no standard health row does. tests_grid_volume_names proves
+# every spelling against the row labels in grid_slab_specs and, where the
+# client's books are on disk, against the parsed books.
+#
+# HDFC ERGO: the volume books carry the SAME five HDFC rows, label for
+# label, so its candidate set and every plan-name refinement above is
+# re-pointed token for token (ROW_HDFC_x -> VROW_HDFC_x), never retyped.
+# PERSONAL ACCIDENT: one conditioned pair per insurer, as above (D-60).
+#
+# NOT HERE: SBI / New India / United / National. The volume books split
+# that block into three AGE rows, and no declared reading puts a policy's
+# age on a membership entry; such a policy HOLDs on 'no membership entry'.
+#
+# THE TABLE IS OPTIONAL. It exists only in a month that has a volume grid
+# loaded. OPTIONAL_TABLES says so, and map_grid_names skips these pairs,
+# out loud, where the table is not in force - it never refuses the whole
+# health set over a grid type the database does not have.
+# ---------------------------------------------------------------------------
+VOLUME_ROW_TABLE = 'health_volume_row'
+OPTIONAL_TABLES = frozenset({(H, VOLUME_ROW_TABLE)})
+
+_HDFC = 'HDFC ERGO General Insurance Company Limited'
+
+VOLUME_HEALTH_LABELS = (
+    ('Manipal Cigna Health Insurance Company Limited', 'Manipal Cigna',
+     'VROW_PREFERRED'),
+    ('IFFCO Tokio General Insurance Company Limited', 'Iffco Tokio',
+     'VROW_PREFERRED'),
+    ('Tata AIG General Insurance Company Limited', 'Tata AIG',
+     'VROW_PREFERRED'),
+    ('Raheja QBE General Insurance Co Ltd', 'Raheja', 'VROW_PREFERRED'),
+    ('ICICI Lombard General Insurance Company Limited', 'ICICI',
+     'VROW_ICICI'),
+    ('Bajaj Allianz General Insurance Company Limited', 'Bajaj Allianz',
+     'VROW_BAJAJ_ALLIANZ'),
+    ('Star Health and Allied Insurance Co Ltd', 'Star Health',
+     'VROW_CLUSTER'),
+    ('Zurich Kotak', 'Kotak', 'VROW_CLUSTER'),
+    ('Niva Bupa Health Insurance Company Limited', 'Niva Bupa',
+     'VROW_CLUSTER'),
+    ('Universal Sompo General Insurance Company Limited', 'Universal Sampo',
+     'VROW_CLUSTER'),
+    ('Go Digit General Insurance Limited', 'Go Digit', 'VROW_CLUSTER'),
+    ('Magma HDI General Insurance Company Limited', 'Magma', 'VROW_CLUSTER'),
+    ('Zuno General Insurance Ltd', 'Zuno', 'VROW_CLUSTER'),
+    ('Future Generali India Insurance Company Limited', 'Future Generali',
+     'VROW_CLUSTER'),
+    ('Royal Sundaram General Insurance Company Limited', 'Royal',
+     'VROW_CLUSTER'),
+    # The production master's own short spelling (see _HEALTH_S81_HOSTED).
+    ('Royal Sundaram', 'Royal', 'VROW_CLUSTER'),
+    ('IndusInd General Insurance', 'IndusInd', 'VROW_CLUSTER'),
+    ('Aditya Birla Health Insurance Company Limited', 'Aditya Birla',
+     'VROW_ADITYA_BIRLA_LIBERTY'),
+    ('Liberty General Insurance Limited', 'Liberty',
+     'VROW_ADITYA_BIRLA_LIBERTY'),
+    ('Care Health Insurance Ltd', 'Care', 'VROW_CARE'),
+)
+
+
+def _volume_token(token):
+    """ROW_HDFC_x -> VROW_HDFC_x: the same row, in the volume table."""
+    return 'V' + token
+
+
+_VOLUME_PLAIN = [
+    NamePair(H, VOLUME_ROW_TABLE, source, token,
+             "VOLUME-GRIDS-1: the volume health books list %r in the row "
+             "%s (grid_slab_specs row labels, anchor-checked at load); %r "
+             "is the master's canonical name for it, as on the standard "
+             "grid" % (label, token, source))
+    for source, label, token in VOLUME_HEALTH_LABELS]
+
+_VOLUME_HDFC = [
+    NamePair(H, VOLUME_ROW_TABLE, source, _volume_token(token),
+             'VOLUME-GRIDS-1: the same five HDFC rows as the standard '
+             'grid, re-pointed token for token. ' + why,
+             match_attrs=dict(attrs),
+             alternatives=tuple(_volume_token(a) for a in alts))
+    for source, token, alts, why, attrs in (_HEALTH_S101 + _HEALTH_D82
+                                            + _HEALTH_D86_PLAN)
+    if source == _HDFC]
+
+_VOLUME_PA = [
+    NamePair(H, VOLUME_ROW_TABLE, source, 'VROW_PA',
+             'VOLUME-GRIDS-1: ' + _HEALTH_PA_WHY,
+             match_attrs={'health_pa_segment': True})
+    for source in sorted({p.source_key
+                          for p in _VOLUME_PLAIN + _VOLUME_HDFC})]
+
+VOLUME_PAIRS = _VOLUME_PLAIN + _VOLUME_HDFC + _VOLUME_PA
+PAIRS = PAIRS + VOLUME_PAIRS
+
+
+# ---------------------------------------------------------------------------
 # TODO blocks - NOT authorable from tracked sources. Each names its owner.
 # ---------------------------------------------------------------------------
 #

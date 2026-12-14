@@ -519,13 +519,19 @@ class MapGridNamesCommandTests(TestCase):
         parse specs THEMSELVES, across every product, which is what the
         comment always claimed it did - and is strictly STRONGER: a typo in
         a token is caught for TRAVEL/LIFE/SME/MOTOR too, not just HEALTH."""
-        from core import grid_name_maps, grid_parse_specs
+        from core import grid_name_maps, grid_parse_specs, grid_slab_specs
         # Every MEMBERSHIP dimension any parse-spec block declares, as
         # source_ref (the membership table name) -> its closed vocabulary.
         legal = {}
         _BACKED = (models.DimensionMatchKind.MEMBERSHIP,
                    models.DimensionMatchKind.SCOPE)
-        for block in grid_parse_specs.BOOK_85['blocks']:
+        # BROADENED 2026-12-15 (VOLUME-GRIDS-1): the volume books declare
+        # their own health table (health_volume_row) in grid_slab_specs;
+        # same derivation, one more set of declared shapes.
+        blocks = list(grid_parse_specs.BOOK_85['blocks'])
+        for book in grid_slab_specs.VOLUME_BOOKS:
+            blocks.extend(book['blocks'])
+        for block in blocks:
             for spec in block.get('dimensions', {}).values():
                 ref = spec.get('source_ref')
                 # BROADENED AGAIN s97: this took MEMBERSHIP dimensions only,
@@ -541,6 +547,7 @@ class MapGridNamesCommandTests(TestCase):
         self.assertIn('health_rate_row', legal)          # the map is real
         self.assertIn('travel_insurer_allowlist', legal)
         self.assertIn('sme_insurer_category', legal)     # the SCOPE arm
+        self.assertIn('health_volume_row', legal)        # the volume grid
         for pair in grid_name_maps.PAIRS:
             self.assertIn(pair.table, legal,
                           'unexpected table in the tracked pairs: %s'
@@ -593,12 +600,20 @@ class MapGridNamesCommandTests(TestCase):
         # rows agree), and a single-row HDFC pair must carry a plan_name
         # condition. Tightened in what it checks, not relaxed.
         from core import grid_name_maps
-        hdfc_rows = {'ROW_HDFC_NONPREF_DEDUCT', 'ROW_HDFC_NONPREF_NONDEDUCT_OS',
-                     'ROW_HDFC_NONPREF_NONDEDUCT_OTHER',
-                     'ROW_HDFC_OPTIMA_SECURE', 'ROW_HDFC_OTHER_THAN_OS'}
-        seen_set = False
-        seen_d82 = False
-        refinements = {}
+        # RECALIBRATED 2026-12-15 (VOLUME-GRIDS-1): the volume grid has the
+        # same five HDFC rows in its OWN table, under VROW_ tokens. Every
+        # rule below now holds for each health table on its own tokens;
+        # nothing is relaxed for either.
+        prefixes = {'health_rate_row': 'ROW_', 'health_volume_row': 'VROW_'}
+        suffixes = ('HDFC_NONPREF_DEDUCT', 'HDFC_NONPREF_NONDEDUCT_OS',
+                    'HDFC_NONPREF_NONDEDUCT_OTHER', 'HDFC_OPTIMA_SECURE',
+                    'HDFC_OTHER_THAN_OS')
+        rows_of = {table: {prefix + s for s in suffixes}
+                   for table, prefix in prefixes.items()}
+        every_hdfc_row = set().union(*rows_of.values())
+        seen_set = set()
+        seen_d82 = set()
+        refinements = {table: {} for table in prefixes}
         for pair in grid_name_maps.PAIRS:
             values = set((pair.member_value,) + tuple(pair.alternatives))
             # RECALIBRATED s107: the five-row rule is a HEALTH-grid fact
@@ -606,12 +621,12 @@ class MapGridNamesCommandTests(TestCase):
             # 'HDFC ERGO...' -> CAT_A points at a category token on a
             # different table and is checked by the non-HDFC arm instead.
             is_hdfc_key = ('HDFC' in pair.source_key.upper()
-                           and pair.table == 'health_rate_row')
+                           and pair.table in prefixes)
             if not is_hdfc_key:
                 # Nothing that is not HDFC may point at an HDFC row, and
                 # no HDFC row may be named by a non-HDFC pair (the old
                 # assertion, kept).
-                self.assertFalse(values & hdfc_rows, pair.source_key)
+                self.assertFalse(values & every_hdfc_row, pair.source_key)
                 # RECALIBRATED 2026-10-08 (D-86): the LIFE grid has its own
                 # HDFC Life rows (a different insurer, a different book),
                 # and the first life plan alias points at one. The health
@@ -626,10 +641,12 @@ class MapGridNamesCommandTests(TestCase):
             # every declared health insurer carries that pair, keyed on the
             # total boolean, by the client's own rule. Exactly that, and
             # nothing wider.
+            prefix = prefixes[pair.table]
+            hdfc_rows = rows_of[pair.table]
             if pair.match_attrs == {'health_pa_segment': True}:
-                self.assertEqual(values, {'ROW_PA'}, pair.source_key)
+                self.assertEqual(values, {prefix + 'PA'}, pair.source_key)
                 continue
-            # An HDFC-keyed pair may point ONLY at HDFC rows.
+            # An HDFC-keyed pair may point ONLY at its own table's HDFC rows.
             self.assertTrue(values <= hdfc_rows, (pair.source_key, values))
             # D-82 (2026-10-07, RECALIBRATED): the ONE conditioned HDFC pair
             # that is not a plan_name refinement - a RENEWAL not marked
@@ -639,20 +656,23 @@ class MapGridNamesCommandTests(TestCase):
             if pair.match_attrs == {'business_type': 'RENEWAL',
                                     'deductible_plan': False,
                                     'health_pa_segment': False}:
-                self.assertEqual(values,
-                                 hdfc_rows - {'ROW_HDFC_NONPREF_DEDUCT'})
-                seen_d82 = True
+                self.assertEqual(
+                    values, hdfc_rows - {prefix + 'HDFC_NONPREF_DEDUCT'})
+                seen_d82.add(pair.table)
                 continue
             if not pair.match_attrs:
                 self.assertEqual(values, hdfc_rows,
                                  'a plain HDFC pair must be the full set')
-                seen_set = True
+                seen_set.add(pair.table)
             else:
                 self.assertEqual(set(pair.match_attrs), {'plan_name'})
                 self.assertLess(len(values), len(hdfc_rows))
-                refinements[pair.match_attrs['plan_name']] = values
-        self.assertTrue(seen_set, 'the five-row HDFC candidate set is declared')
-        self.assertTrue(seen_d82, 'the D-82 renewal pair is declared')
+                refinements[pair.table][
+                    pair.match_attrs['plan_name']] = values
+        self.assertEqual(seen_set, set(prefixes),
+                         'the five-row HDFC candidate set is declared')
+        self.assertEqual(seen_d82, set(prefixes),
+                         'the D-82 renewal pair is declared')
         # The two refinements that move money are pinned to the rows the
         # record supports (s101 review: a wrong row here would price
         # 2800000046893900 000 on the 15% ANY cell and no test went red).
@@ -660,12 +680,13 @@ class MapGridNamesCommandTests(TestCase):
         # finance named the row for HDFC My-Health Medisure ("it will go
         # under other than OS(Optima Secure) for every case"). One row,
         # by plan name, exactly as the two before it.
-        self.assertEqual(refinements, {
-            'OPTIMA SECURE PLUS': {'ROW_HDFC_OPTIMA_SECURE'},
-            'Optima Secure': {'ROW_HDFC_OPTIMA_SECURE',
-                              'ROW_HDFC_NONPREF_NONDEDUCT_OS'},
-            'My-Health Medisure': {'ROW_HDFC_OTHER_THAN_OS'},
-        })
+        for table, prefix in prefixes.items():
+            self.assertEqual(refinements[table], {
+                'OPTIMA SECURE PLUS': {prefix + 'HDFC_OPTIMA_SECURE'},
+                'Optima Secure': {prefix + 'HDFC_OPTIMA_SECURE',
+                                  prefix + 'HDFC_NONPREF_NONDEDUCT_OS'},
+                'My-Health Medisure': {prefix + 'HDFC_OTHER_THAN_OS'},
+            }, table)
 
     def test_bajaj_allianz_health_row_is_declared(self):
         # s101: the 25-Aug book carries a Bajaj health renewal (D-34), so the

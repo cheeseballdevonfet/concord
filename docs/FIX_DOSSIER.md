@@ -6318,3 +6318,65 @@ refusals and removes none.
 
 RED PROOF: reverting grid_loader.py alone fails tests_grid_hidden_cells;
 verified by scripts/fix_proof.py.
+
+## 2026-12-15 (s116) - VOLUME-NAMES-1: canonical insurer names reach the volume grid's own rows
+
+FILES: backend/core/grid_name_maps.py, backend/core/management/commands/map_grid_names.py, backend/core/tests_grid_volume_names.py
+
+TOUCHED: grid_name_maps gains 46 declared pairs for the table
+`health_volume_row` (20 plain, 5 HDFC, 21 Personal Accident),
+VOLUME_ROW_TABLE, OPTIONAL_TABLES, VOLUME_HEALTH_LABELS and VOLUME_PAIRS.
+map_grid_names skips, out loud, the pairs of an OPTIONAL table that is
+not in force for the month. No existing pair, table or token changes.
+
+1. THE GENERAL RULE. A policy carries the master's canonical insurer
+name; each grid lists insurers in its own spelling and its own rows. A
+declared pair joins the canonical name to the row THAT grid lists the
+insurer in. The volume grid has its own table, so it has its own pairs.
+
+2. ADJACENT INPUTS, measured by tests_grid_volume_names on the client's
+two health files (test database only):
+
+| Policy | Result |
+|---|---|
+| Tata AIG renewal | 12 |
+| Niva Bupa renewal, 10 lakh and above / below | 13 / 10 |
+| Raheja renewal (moved to the Manipal row) | 12 |
+| Manipal fresh below 10 lakh, No Commitment / Rs 2 lakh | 23.2 / 26.7 |
+| Manipal fresh 10 lakh and above, No Commitment / Rs 2 lakh | 29.0 / 33.4 |
+| Care portability | 0, as shown |
+| HDFC renewal, not deductible | 3 |
+| HDFC renewal, plan marked deductible | HOLD |
+| HDFC fresh, no plan name | HOLD (the rows disagree) |
+| HDFC fresh, OPTIMA SECURE PLUS / My-Health Medisure | 21.0 / 17.0 |
+| Care PA renewal | 12 |
+| Care PA fresh | HOLD (no shown cell, G13) |
+| National (a PSU age row) | HOLD, no entry |
+| Chola (no health canonical name in the master) | not declared, HOLD |
+
+Static: every pair's row is the row the tracked label lists that
+spelling in; every standard health insurer but the PSU block has a
+volume pair; the only extra is IndusInd, which the cluster row names.
+
+3. THE SAME VALUE ELSEWHERE. The pair list has three readers:
+map_grid_names (applies), check_alias_declarations and the preship gate
+(compare live aliases to it; more declarations only widen what is
+vouched for). The HDFC pairs are generated from the standard HDFC
+tuples, so the two tables cannot drift. The act scripts that filter the
+list do so by table or by a 'D-NN' provenance prefix; the one that
+filtered by insurer only (s101_rate_acts) is now scoped to its table.
+
+4. SURVIVES REGENERATION. The pairs are declared, so every month's
+map_grid_names run replays them onto that month's table. In a month
+with no volume grid the table is absent and they are skipped with a
+printed line; when the grid is loaded the same run applies them.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? A missing pair holds
+(no membership entry). A wrong ROW would pay that row's rate - which is
+why every row comes from the tracked labels by test, the HDFC rows are
+copied by rule and not retyped, and nothing is declared for an insurer
+whose row needs a reading we do not have (PSU age, Chola). A skipped
+table writes nothing.
+
+RED PROOF: reverting grid_name_maps.py alone, or map_grid_names.py
+alone, fails tests_grid_volume_names; verified by scripts/fix_proof.py.

@@ -335,19 +335,23 @@ class PaPairsDeclarationTests(SimpleTestCase):
 
     def test_the_key_is_used_only_for_the_pa_row(self):
         from core import grid_name_maps
+        # 2026-12-15 (VOLUME-GRIDS-1): the volume grid's own health table
+        # carries the same key, for its own PA row. Two tables, one rule.
+        pa_row = {'health_rate_row': 'ROW_PA', 'health_volume_row': 'VROW_PA'}
         for p in grid_name_maps.PAIRS:
             if 'health_pa_segment' in (p.match_attrs or {}):
-                self.assertEqual(p.table, 'health_rate_row')
+                self.assertIn(p.table, pa_row)
                 flag = p.match_attrs['health_pa_segment']
                 self.assertIsInstance(flag, bool)
                 if flag:
-                    self.assertEqual(p.member_value, 'ROW_PA')
+                    self.assertEqual(p.member_value, pa_row[p.table])
                 else:
                     # D-82 (2026-10-07, RECALIBRATED): a pair may say it is
                     # NOT about PA policies, so it is no rival of the PA
                     # entry. It must then keep off the PA row entirely.
                     self.assertNotIn(
-                        'ROW_PA', (p.member_value,) + tuple(p.alternatives))
+                        pa_row[p.table],
+                        (p.member_value,) + tuple(p.alternatives))
 
 
 class RunSitePaHoldTests(TestCase):

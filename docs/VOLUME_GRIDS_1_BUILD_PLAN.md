@@ -38,6 +38,16 @@ see "Review findings".
   loader, the resolver and the engine are unchanged.
 - **Life** for a volume partner: the one sheet the all-lines volume book
   shows. It is the July 85% life block, 216 of 216 cells.
+- **Insurer names to the volume rows** (2026-12-15, `grid_name_maps`,
+  table `health_volume_row`): 46 declared pairs. Each canonical name
+  goes to the row the volume books list it in (Raheja with Manipal,
+  Niva Bupa and IndusInd in the cluster). HDFC keeps the standard
+  grid's plan rules, re-pointed row for row. Personal Accident has its
+  own pair per insurer. Proven on the two real files: a policy named as
+  the master names it prices at the rate the sheet shows. NOT mapped,
+  so they hold: SBI / New India / United / National (three age rows,
+  no reading of age yet) and Chola (no health name in the master).
+  `map_grid_names` skips these pairs in a month with no volume grid.
 
 ## What is held
 
@@ -240,8 +250,8 @@ G1 to G5 answered 2026-12-14 (D-97,
 `correspondence/2026-12-14-pooja-whatsapp-volume-grids-answers-RAW.md`).
 The second round is fully answered (D-100, D-102). Send the third round
 (three asks). G6 (Rashi's approval) is still open. The health, motor and
-life shapes are declared and proven (2026-12-15). Ours, next: map the
-canonical insurer names to the volume rows; let Grid Loads take the two
-health files as one load. Then: load and activate November for the
+life shapes are declared and proven (2026-12-15), and the canonical
+insurer names are mapped to the volume rows. Ours, next: let Grid Loads
+take the two health files as one load; the PSU age rows. Then: load and activate November for the
 volume grid type, put the partners on it, set the seven settings. Each
 is a real-data act.

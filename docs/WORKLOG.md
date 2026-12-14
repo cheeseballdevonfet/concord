@@ -4360,7 +4360,9 @@ their recalibration into the same commit.>
   SME / Travel for a volume partner (third round, three asks, drafted,
   not sent); a fresh PA policy (G13, ours). DECLARED 2026-12-15: the
   whole volume health grid (two files joined, `grid_join`), motor and
-  life. The book load waits on G6; the BimaFirst grid on G11.
+  life. MAPPED 2026-12-15: canonical insurer names to the volume
+  rows (46 pairs; PSU age rows and Chola left held). The book load
+  waits on G6; the BimaFirst grid on G11.
 - FINPICK-GST-1 (P1, opened 2026-10-30, D-90): FINPICK moves from GST
   registered to Non-GST. NOT APPLIED. CHECKED on hosted 2026-10-30
   (Tanish's go, read-only): no slab, 0 policies, 0 records, 0 payouts, 0
@@ -4840,6 +4842,23 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-15 (s116) - Insurer names mapped to the volume grid's rows
+
+Asked: map the names next. `grid_name_maps` gains 46 pairs for the
+volume grid's own table (`health_volume_row`): 20 plain, 5 HDFC
+(generated from the standard HDFC tuples, token for token), 21 Personal
+Accident. Rows come from the books' labels, checked by test. Not
+declared, so they hold: the PSU block (three age rows) and Chola.
+`map_grid_names` now skips an optional table that is not in force and
+says so; before this a database with no volume grid would have refused
+the whole health set. New `tests_grid_volume_names` (17): on the two
+real files, test database only, policies under canonical names price
+at the shown rates (Tata AIG renewal 12, Niva Bupa 13 / 10, Manipal
+fresh 23.2 at No Commitment). Three older tests that assumed one health
+table now check both tables, each on its own tokens; none lost an
+assertion. `scripts/s101_rate_acts.py` scoped to its table. Dossier:
+VOLUME-NAMES-1. Nothing loaded, no real database read.
 
 ### 2026-12-15 (s116) - HIER-1: the file-to-split path proven end to end
 

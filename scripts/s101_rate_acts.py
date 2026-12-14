@@ -178,8 +178,11 @@ def hdfc_canonical():
 
 
 def s101_pairs():
+    # health_rate_row only: the same insurers also carry volume-grid pairs
+    # (health_volume_row, 2026-12-15), which are not part of this act.
     return [p for p in grid_name_maps.pairs_for(HEALTH)
-            if p.source_key in (HDFC, STAR, BAJAJ)]
+            if p.source_key in (HDFC, STAR, BAJAJ)
+            and p.table == 'health_rate_row']
 
 
 def act_1_pairs(actor):
