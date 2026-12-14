@@ -4357,8 +4357,10 @@ their recalibration into the same commit.>
   dimension, the Volume Slabs screen, the two slab sheets declared and
   proven. NOT loaded, no partner on a volume grid, migration 0055 not
   applied locally. Held: a missed share, a mix that reads two ways,
-  Pocket (third round, three asks, drafted, not sent); the book load
-  waits on G6, G8, G9; the BimaFirst grid on G10, G11.
+  SME / Travel for a volume partner (third round, three asks, drafted,
+  not sent); a fresh PA policy (G13, ours). DECLARED 2026-12-15: the
+  whole volume health grid (two files joined, `grid_join`), motor and
+  life. The book load waits on G6; the BimaFirst grid on G11.
 - FINPICK-GST-1 (P1, opened 2026-10-30, D-90): FINPICK moves from GST
   registered to Non-GST. NOT APPLIED. CHECKED on hosted 2026-10-30
   (Tanish's go, read-only): no slab, 0 policies, 0 records, 0 payouts, 0
@@ -4838,6 +4840,32 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-15 (s116) - Volume health grid declared as shown; one grid from two files
+
+On Tanish's "do it if anything pending". The volume books re-read with
+hidden sheets, rows and columns respected.
+- `grid_slab_specs`: health fresh below 10 lakh (slab book, 40 cells,
+  the three SBI / New India / United rows left out: their labels
+  contradict the below-10-lakh columns); portability and renewal from
+  the volume health book, shown rows and columns only (48 cells, no slab
+  token); the all-lines book's one shown sheet, Life (216 cells, the
+  July 85% life block cell for cell). Still not in REAL_BOOKS or
+  DECLARED_SHAPES (G6).
+- `grid_join` (new): one parsed block from the two health files before
+  the draft step, 140 cells. Refuses a shared rate key, an insurer in
+  two rows, a dimension declared two ways, a refused half. Loader,
+  resolver and engine untouched.
+- Motor re-read: the earlier finding came off a wholly hidden sheet; a
+  volume partner's motor rates are the slab book's shown sheet (no
+  hidden row or column). Recorded in the build plan.
+- Third round to Pooja: now three asks (SME / Travel added). A drafted
+  PA fresh ask was dropped - ask_check matched her 2026-07-10 answer
+  (15%); the open half is ours (G13, no shown cell). Not sent.
+- Tests: `tests_grid_join` (13) and `tests_grid_slab_specs` (+8), real
+  books read-only. Nothing loaded, no real data touched.
+Next, ours: canonical insurer names mapped to the volume rows; Grid
+Loads taking the two health files as one load.
 
 ### 2026-12-15 (s116) - Delivery pushed to their repository; their MySQL tests green
 

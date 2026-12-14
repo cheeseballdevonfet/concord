@@ -40,19 +40,21 @@ class SpecShapeTests(SimpleTestCase):
     def test_every_slab_column_carries_one_slab_token(self):
         for spec in grid_slab_specs.SLAB_BOOKS:
             block = spec['blocks'][0]
-            seen = [frag['commitment_slab']
-                    for frag in block['tables'][0]['columns'].values()]
-            self.assertEqual(sorted(set(seen)), sorted(Slab.values))
+            for table in block['tables']:
+                seen = [frag['commitment_slab']
+                        for frag in table['columns'].values()]
+                self.assertEqual(sorted(set(seen)), sorted(Slab.values))
             self.assertEqual(
                 block['dimensions']['commitment_slab']['source_ref'],
                 volume_slabs.DIMENSION)
 
     def test_the_slab_books_are_not_loadable_shapes_yet(self):
-        """G6 / G8 / G9 are open: nothing may reach the Grid Loads screen."""
+        """G6 is open: nothing may reach the Grid Loads screen."""
         from core import grid_parse_specs
         listed = [base for _c, _l, base in grid_parse_specs.DECLARED_SHAPES]
         listed += list(grid_parse_specs.REAL_BOOKS)
-        for spec in grid_slab_specs.SLAB_BOOKS:
+        self.assertEqual(len(grid_slab_specs.VOLUME_BOOKS), 4)
+        for spec in grid_slab_specs.VOLUME_BOOKS:
             self.assertNotIn(spec, listed)
             self.assertNotIn(spec['md5'], [b.get('md5') for b in listed])
 
@@ -61,6 +63,45 @@ class SpecShapeTests(SimpleTestCase):
         self.assertNotIn('rate_row', block['dimensions'])
         self.assertEqual([m['name'] for m in block['memberships']],
                          ['health_volume_row'])
+
+    def test_both_health_halves_read_a_policy_the_same_way(self):
+        """One dimension set, so the join has nothing to reconcile."""
+        fresh = grid_slab_specs.SLAB_BOOK_HEALTH['blocks'][0]
+        other = grid_slab_specs.VOLUME_BOOK_HEALTH['blocks'][0]
+        self.assertEqual(fresh['dimensions'], other['dimensions'])
+        self.assertEqual(fresh['band_schemes'], other['band_schemes'])
+        self.assertEqual(
+            [(spec['label'], part) for spec, part
+             in grid_slab_specs.VOLUME_HEALTH_PARTS],
+            [(grid_slab_specs.SLAB_BOOK_HEALTH['label'], fresh['block_id']),
+             (grid_slab_specs.VOLUME_BOOK_HEALTH['label'],
+              other['block_id'])])
+
+    def test_portability_and_renewal_cells_carry_no_slab(self):
+        block = grid_slab_specs.VOLUME_BOOK_HEALTH['blocks'][0]
+        for table in block['tables']:
+            for frag in table['columns'].values():
+                self.assertNotIn('commitment_slab', frag)
+                self.assertNotEqual(frag.get('business_type'), 'FRESH')
+
+    def test_the_volume_health_shape_names_no_cell_the_sheet_hides(self):
+        block = grid_slab_specs.VOLUME_BOOK_HEALTH['blocks'][0]
+        rows = {row for table in block['tables'] for row in table['rows']}
+        cols = {col for table in block['tables'] for col in table['columns']}
+        cols |= {coord[0] for m in block['memberships']
+                 for coord in m['cells']}
+        self.assertFalse(
+            rows & set(grid_slab_specs.VOLUME_HEALTH_HIDDEN_ROWS))
+        self.assertFalse(
+            cols & set(grid_slab_specs.VOLUME_HEALTH_HIDDEN_COLUMNS))
+
+    def test_below_10_lakh_leaves_the_psu_rows_out(self):
+        table = grid_slab_specs.SLAB_BOOK_HEALTH['blocks'][0]['tables'][1]
+        self.assertEqual(sorted(table['rows']),
+                         [6, 7, 8, 9, 10, 11, 12, 13, 15, 16])
+        self.assertEqual(
+            {frag['sa_band'] for frag in table['columns'].values()},
+            {'SA_LT_10L'})
 
     def test_motor_car_comprehensive_is_paid_on_od(self):
         """D-03: the vehicle matrix decides the basis, not a grid note."""
@@ -73,7 +114,7 @@ class SpecShapeTests(SimpleTestCase):
 class RealSlabBookTests(SimpleTestCase):
     """Against the client's two books. Skipped on a checkout without them."""
 
-    def _parse(self, spec):
+    def _parse(self, spec, clean=True):
         path = _book_path(spec)
         if not os.path.exists(path):
             self.skipTest('client_data book not present: %s'
@@ -83,13 +124,146 @@ class RealSlabBookTests(SimpleTestCase):
                     if f.severity == grid_loader.SEV_BLOCKING]
         self.assertEqual(blocking, [])
         block = book.blocks[0]
-        self.assertEqual(block.blocking, [], block.blocking)
-        self.assertTrue(block.parsed)
+        if clean:
+            self.assertEqual(block.blocking, [], block.blocking)
+            self.assertTrue(block.parsed)
         return book, block
+
+    def test_health_fresh_below_10_lakh_reads_as_shown(self):
+        """D-102: 'go as per the grid shows. 23.2'."""
+        _book, block = self._parse(grid_slab_specs.SLAB_BOOK_HEALTH)
+        below = [c for c in block.cells if c.key['sa_band'] == 'SA_LT_10L']
+        self.assertEqual(len(below), 10 * 4)
+        cells = _cells(block)
+        for coord, slab, shown in (('I6', Slab.NONE, '23.2'),
+                                   ('J6', Slab.L2, '26.7'),
+                                   ('K6', Slab.L5, '30.2'),
+                                   ('L6', Slab.L10, '33.6'),
+                                   ('I11', Slab.NONE, '14.4'),
+                                   ('L13', Slab.L10, '13.9'),
+                                   ('I16', Slab.NONE, '10.4')):
+            cell = cells[coord]
+            self.assertEqual(cell.key['commitment_slab'], str(slab))
+            self.assertEqual(cell.key['business_type'], 'FRESH')
+            self.assertEqual(cell.key['sa_band'], 'SA_LT_10L')
+            self.assertEqual(grid_loader.displayed_rate(cell),
+                             Decimal(shown), coord)
+        for row in grid_slab_specs.HEALTH_PSU_ROWS:
+            for col in 'IJKL':
+                self.assertNotIn('%s%d' % (col, row), cells)
+
+    def test_volume_health_port_and_renewal_read_as_shown(self):
+        """D-100 / D-102: Tata AIG renewal 12, Niva Bupa 13 (10 below
+        10 lakh) - each sits in ONE shown row."""
+        book, block = self._parse(grid_slab_specs.VOLUME_BOOK_HEALTH)
+        self.assertEqual(sorted(book.hidden_sheets),
+                         ['Life_Regular', 'Pocket Insurance'])
+        self.assertEqual(len(block.cells), 48)
+        cells = _cells(block)
+        for coord, row, kind, band, shown in (
+                ('E7', 'VROW_PREFERRED', 'RENEWAL', 'SA_GTE_10L', '12'),
+                ('I7', 'VROW_PREFERRED', 'RENEWAL', 'SA_LT_10L', '12'),
+                ('E22', 'VROW_CLUSTER', 'RENEWAL', 'SA_GTE_10L', '13'),
+                ('I22', 'VROW_CLUSTER', 'RENEWAL', 'SA_LT_10L', '10'),
+                ('E11', 'VROW_ICICI', 'RENEWAL', 'SA_GTE_10L', '7'),
+                ('I14', 'VROW_BAJAJ_ALLIANZ', 'RENEWAL', 'SA_LT_10L', '10'),
+                ('D7', 'VROW_PREFERRED', 'PORTABILITY', 'SA_GTE_10L', '0'),
+                ('H22', 'VROW_CLUSTER', 'PORTABILITY', 'SA_LT_10L', '0'),
+                ('E30', 'VROW_PSU_AGE_LT45', 'RENEWAL', None, '7'),
+                ('I30', 'VROW_PSU_AGE_60_OR_SA_LT_10L', 'RENEWAL', None,
+                 '3'),
+                ('E33', 'VROW_PSU_AGE_45_59', 'RENEWAL', None, '6'),
+                ('D36', 'VROW_PA', 'RENEWAL', None, '12')):
+            cell = cells[coord]
+            self.assertEqual(cell.key['volume_rate_row'], row, coord)
+            self.assertEqual(cell.key['business_type'], kind, coord)
+            self.assertEqual(cell.key.get('sa_band'), band, coord)
+            self.assertNotIn('commitment_slab', cell.key)
+            self.assertEqual(
+                grid_loader.displayed_rate(cell).normalize(),
+                Decimal(shown).normalize(), coord)
+        deduct = cells['B18']
+        self.assertTrue(deduct.from_text)
+        self.assertEqual(deduct.rate_pct, Decimal('15'))
+        self.assertEqual(deduct.key,
+                         {'volume_rate_row': grid_slab_specs.VROW_DEDUCT})
+        self.assertFalse([c for c in block.cells
+                          if c.key.get('business_type') == 'FRESH'])
+        rows = {}
+        for token, member_value, _where in block.memberships[0].entries:
+            rows.setdefault(token, set()).add(member_value)
+        self.assertEqual(rows['Tata AIG'], {'VROW_PREFERRED'})
+        self.assertEqual(rows['NivaBupa'], {'VROW_CLUSTER'})
+        self.assertEqual(rows['IndusInd'], {'VROW_CLUSTER'})
+
+    def test_the_hidden_rows_and_columns_are_the_ones_pinned(self):
+        spec = grid_slab_specs.VOLUME_BOOK_HEALTH
+        path = _book_path(spec)
+        if not os.path.exists(path):
+            self.skipTest('client_data book not present')
+        ws = openpyxl.load_workbook(path, data_only=True)['Health_Regular']
+        state = grid_loader.sheet_shown_state(ws)
+        hidden_rows = [r for r in range(1, 49)
+                       if grid_loader.not_shown_reason(state, 'B%d' % r)]
+        self.assertEqual(tuple(hidden_rows),
+                         grid_slab_specs.VOLUME_HEALTH_HIDDEN_ROWS)
+        hidden_cols = [c for c in 'BCDEFGHI'
+                       if grid_loader.not_shown_reason(state, '%s7' % c)]
+        self.assertEqual(tuple(hidden_cols),
+                         grid_slab_specs.VOLUME_HEALTH_HIDDEN_COLUMNS)
+
+    def test_naming_a_hidden_row_or_fresh_column_is_refused(self):
+        """The shape can only name what the sheet shows: the hidden Tata
+        AIG row (13% renewal) and the hidden Fresh column never load."""
+        spec = dict(grid_slab_specs.VOLUME_BOOK_HEALTH)
+        block = dict(spec['blocks'][0])
+        block['tables'] = list(block['tables']) + [
+            {'kind': 'row_matrix',
+             'rows': {10: {'volume_rate_row': 'VROW_PREFERRED'}},
+             'columns': {'E': {'business_type': 'RENEWAL',
+                               'sa_band': 'SA_GTE_10L',
+                               'commitment_slab': str(Slab.L2)}}},
+            {'kind': 'row_matrix',
+             'rows': {7: {'volume_rate_row': 'VROW_PREFERRED'}},
+             'columns': {'C': {'business_type': 'FRESH',
+                               'sa_band': 'SA_GTE_10L'},
+                         'G': {'business_type': 'FRESH',
+                               'sa_band': 'SA_LT_10L'}}}]
+        spec['blocks'] = [block]
+        _book, parsed = self._parse(spec, clean=False)
+        refused = sorted(f.where for f in parsed.blocking
+                         if f.code == 'cell_not_shown')
+        self.assertEqual(refused, ['Health_Regular!C7', 'Health_Regular!E10',
+                                   'Health_Regular!G7'])
+
+    def test_volume_life_is_the_standard_85_life_block(self):
+        """The all-lines volume book shows ONE sheet, Life_Grids, and it
+        reads cell for cell as the pinned July 85% book."""
+        from core import grid_parse_specs
+        book, block = self._parse(grid_slab_specs.VOLUME_BOOK_LINES)
+        self.assertEqual(
+            tuple(s for s in book.sheets if s not in book.hidden_sheets),
+            grid_slab_specs.VOLUME_LINES_SHOWN_SHEETS)
+        self.assertEqual(block.sheet, 'Life_Grids')
+        july_path = _book_path(grid_parse_specs.BOOK_85)
+        if not os.path.exists(july_path):
+            self.skipTest('client_data July book not present')
+        july = grid_loader.parse_book(july_path, grid_parse_specs.BOOK_85)
+        standard = next(b for b in july.blocks
+                        if b.block_id == block.block_id)
+
+        def shape(parsed):
+            return sorted((c.source_cell, str(c.rate_pct),
+                           c.display_decimals, sorted(c.key.items()))
+                          for c in parsed.cells)
+        self.assertEqual(len(block.cells), 216)
+        self.assertEqual(shape(block), shape(standard))
 
     def test_health_fresh_cells_read_as_shown(self):
         book, block = self._parse(grid_slab_specs.SLAB_BOOK_HEALTH)
-        self.assertEqual(len(block.cells), 13 * 4)
+        self.assertEqual(
+            len([c for c in block.cells
+                 if c.key['sa_band'] == 'SA_GTE_10L']), 13 * 4)
         self.assertEqual(sorted(book.hidden_sheets),
                          sorted(s for s in book.sheets
                                 if s != 'Partner Slab Grid'))

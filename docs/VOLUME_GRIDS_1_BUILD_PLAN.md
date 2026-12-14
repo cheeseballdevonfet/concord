@@ -26,6 +26,18 @@ see "Review findings".
   both "Partner Slab Grid" sheets parses, md5 and anchors pinned. Health
   fresh at 10 lakh and above 52 cells; motor 120 cells. Proven on a
   synthetic sheet end to end: load, activate, price at the shown rate.
+- **The whole volume health grid as data** (2026-12-15, D-102). Fresh
+  below 10 lakh from the slab book (40 cells; Manipal 23.2% at No
+  Commitment). Portability and renewal from the volume health book, only
+  the rows and columns it shows (48 cells: Tata AIG renewal 12%, Niva
+  Bupa 13%, 10% below 10 lakh; portability 0%). They carry no slab, so
+  they price whatever the slab is.
+- **One health grid from two files** (`grid_join`). The two halves are
+  joined into one block before the draft step: 140 cells. A rate both
+  files carry, or an insurer they put in different rows, is refused. The
+  loader, the resolver and the engine are unchanged.
+- **Life** for a volume partner: the one sheet the all-lines volume book
+  shows. It is the July 85% life block, 216 of 216 cells.
 
 ## What is held
 
@@ -37,16 +49,21 @@ Anything unanswered holds the policy with the reason; nothing is guessed.
 | A partner under the health or motor share | she says what is paid then (round 3, ask 1) |
 | A health line whose two mix readings disagree | she says which reading (round 3, ask 2) |
 | A line with a policy not settled as fresh, when it could change the slab | the plan type is corrected |
-| Loading the slab books | G6 Rashi's approval, G8, G9 |
-| The BimaFirst / Pay Maaster grid | G10, G11 |
+| A volume partner's fresh Personal Accident policy | a volume book shows a cell for it (G13, ours). The rate is settled: 15% (her 2026-07-10 answer) |
+| A volume partner's SME or Travel policy | she says whether the 85% rates stay (round 3, ask 3; G14) |
+| Fresh below 10 lakh on the three SBI / New India / United rows | never read: two rows say "SI 10L and above", the third already covers below 10 lakh |
+| Loading the volume books | G6 Rashi's approval |
+| The BimaFirst / Pay Maaster grid | G11 |
 
-Not built: the health below-10-lakh columns (G9), the volume book's
-renewal and portability rows (G8), who is in the HDFC, deductible and
-SBI / New India / United rows, the motor category lists, the BimaFirst
-grid. The volume grid type itself (a `PartnerSlab` with `is_volume` on)
-is made with the first load; no partner is on one.
+Not built: canonical insurer names mapped to the volume rows (the HDFC
+plan, deductible, PA and SBI / New India / United readings of
+`grid_name_maps`, re-pointed), the motor category lists, a Grid Loads
+step that takes the two health files as one load, the BimaFirst grid.
+The volume grid type itself (a `PartnerSlab` with `is_volume` on) is
+made with the first load; no partner is on one.
 
-Round 3, two asks (Pocket dropped, D-101), drafted, not sent:
+Round 3, three asks (Pocket dropped, D-101; SME / Travel added
+2026-12-15), drafted, not sent:
 `correspondence/2026-12-14-whatsapp-pooja-volume-grids-round3-DRAFT.md`.
 
 ## What she asked
@@ -116,6 +133,8 @@ business of Rs 2 lakh per segment, per insurer, per month.
 | G9 | CORRECTED 2026-12-14 (D-100): the 27% sits in a Fresh column the 85% volume health sheet does not show. Fresh is the slab book (23.2%); it is not the 70% grid (22.0%). CONFIRMED 2026-12-14 (D-102): "go as per the grid shows. 23.2" | Pooja |
 | G10 | BimaFirst grid: what the dates in its Age column mean. ANSWERED 2026-12-14 (D-102): vehicle age, 1 to 10 years and 1 to 3 years. The basis half is CLOSED, ours: car comprehensive is paid on OD - the vehicle matrix wins over a grid note (D-03, her 2026-07-11 answer 1.3), so its note 2 does not move it | Pooja |
 | G11 | BimaFirst grid needs fuel type, seating and the health product variant on the policy | Ours, then Pooja |
+| G13 | Personal Accident FRESH for a volume partner: the slab book has no PA row and the volume health sheet hides its Fresh column (PA renewal 12% is shown). The RATE is settled, 15% (her 2026-07-10 answer, "all PA cases are handled as Fresh(15% and renewal 12%)") - not asked again. Open: no shown cell to load it from, and the loader refuses a hidden one; the policy holds until the file shows it | Ours |
+| G14 | SME and Travel for a volume partner: their sheets are hidden in the all-lines volume book, which shows Life only. ASKED in round 3, ask 3 (drafted, not sent) | Pooja |
 | G12 | A health slab row names several insurers ("Manipal Cigna, Iffco Tokio, Tata AIG, Raheja"): is the commitment met with each insurer alone or with the row together. ANSWERED 2026-12-14 (D-100): separately, as built | Pooja |
 
 G1 to G5 are back (D-97). G8, G9, G10 and G12 are the second round,
@@ -140,10 +159,24 @@ Tata AIG, Nivabupa) are hidden, Fresh column C is hidden and Fresh
 column G has zero width: it shows portability and renewal only. In the
 all-lines 85% volume book every sheet but Life_Grids is hidden. Read
 as shown, the two-row and the 27% findings below do not arise (G8,
-G9). The motor finding below comes from a hidden sheet and is not
-re-read. Since the same day the loader refuses a rate or an insurer
+G9). Since the same day the loader refuses a rate or an insurer
 list on a cell the sheet does not show (`cell_not_shown`), so a book
 shape for the volume books can only name rows the sheet shows.
+
+**MOTOR RE-READ 2026-12-15, hidden state respected.** The motor finding
+below was read off `Motor_ Grids` in the all-lines volume book. That
+whole sheet is hidden (and inside it row 14 and columns F to R and V to
+X). A volume partner's motor rates are the motor slab book's "Partner
+Slab Grid" sheet, which hides no row and no column: 18 vehicle rows,
+Cat A and Cat B, four slabs, 120 cells, declared and proven. That sheet
+has no Go Digit two-wheeler TP row and no "CV - PCV - 3 Wheeler -
+Shriram" row, and its Cat A list names Bajaj, IndusInd, Zuno and
+Universal Sompo - so those three points hold on the shown sheet too.
+"The GCV insurer rows are numbers, not text" was about the hidden sheet
+only and falls away. The all-lines volume book shows ONE sheet,
+Life_Grids; its Health, Motor, SME, Travel and Pocket sheets are all
+hidden. Life, SME and Travel there read cell for cell as the July 85%
+book (216, 36 and 1 cells, re-run 2026-12-15).
 
 **Slab cells.** Every rate cell on both "Partner Slab Grid" sheets is
 formatted 0.0% (health 104 cells, motor 120). Each is a formula: a hidden
@@ -205,6 +238,10 @@ TP; school bus; three-wheeler TP; health for four insurers), 0.00% format.
 
 G1 to G5 answered 2026-12-14 (D-97,
 `correspondence/2026-12-14-pooja-whatsapp-volume-grids-answers-RAW.md`).
-The second round is fully answered (D-100, D-102). Send the third round (the conditions). G6 (Rashi's approval) is still open. Then: finish the
-book shapes, load and activate November for the volume grid type, put
-the partners on it, set the seven settings. Each is a real-data act.
+The second round is fully answered (D-100, D-102). Send the third round
+(three asks). G6 (Rashi's approval) is still open. The health, motor and
+life shapes are declared and proven (2026-12-15). Ours, next: map the
+canonical insurer names to the volume rows; let Grid Loads take the two
+health files as one load. Then: load and activate November for the
+volume grid type, put the partners on it, set the seven settings. Each
+is a real-data act.
