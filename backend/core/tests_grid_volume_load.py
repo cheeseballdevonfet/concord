@@ -273,6 +273,55 @@ class TwoFileLoadTests(_Api):
         self.assertFalse(got.is_hold, got.hold_reason)
         self.assertEqual(got.rate, Decimal('12'))
 
+    def test_the_calculation_run_pays_from_the_grid_loaded_on_the_screen(
+            self):
+        """File -> screen -> the production calculation run: the record
+        carries the rate the sheet shows for the slab the month earned,
+        and a month that misses the book share holds, with the reason."""
+        from core import calc_runs
+        self.loaded()
+        slab = models.PartnerSlab.objects.get(code='VOL_SYN')
+        batch = make_batch()
+
+        def partner(name):
+            made = models.Partner.objects.create(
+                name=name, partner_type=models.PartnerType.TYPE_1,
+                gst_registered=True, tds_basis=models.TdsBasis.ORGANISATION)
+            partner_slabs.assign_slab(made, slab, OCT)
+            return made
+
+        def policy(owner, no, plan_type, net, product=H, insurer=ACME):
+            return models.Policy.objects.create(
+                policy_no=no, partner=owner, product=product,
+                insurer=insurer, net_premium=Decimal(net),
+                plan_type=plan_type, issue_date=date(2026, 11, 10),
+                ingestion_batch=batch, source=models.PolicySource.UPLOAD)
+        good = partner('Balanced volume partner')
+        fresh = policy(good, 'C-1', 'Fresh', '250000')
+        renewal = policy(good, 'C-2', 'Renewal', '50000')
+        policy(good, 'C-3', 'Fresh', '300000', product=M,
+               insurer='Road Motor')
+        lopsided = partner('Health-only volume partner')
+        alone = policy(lopsided, 'C-4', 'Fresh', '250000')
+        calc_runs.run_cycle(NOV)
+
+        def record(item):
+            return models.CommissionRecord.objects.get(policy=item)
+        paid = record(fresh)
+        self.assertEqual(paid.status, models.CommissionStatus.CALCULATED,
+                         paid.hold_reason)
+        self.assertEqual(paid.rate_used, Decimal('33.4'))
+        self.assertGreater(paid.net_payable, 0)
+        self.assertIn('SLAB_2L', repr(paid.applied_rules))
+        kept = record(renewal)
+        self.assertEqual(kept.status, models.CommissionStatus.CALCULATED,
+                         kept.hold_reason)
+        self.assertEqual(kept.rate_used, Decimal('12'))
+        held = record(alone)
+        self.assertEqual(held.status, models.CommissionStatus.HOLD)
+        self.assertIn('Motor share of the book', held.hold_reason)
+        self.assertIsNone(held.net_payable)
+
     def test_a_refused_name_applies_none_and_the_draft_stands(self):
         bad = SYNTH_PAIRS + [grid_name_maps.NamePair(
             product=H, table='health_volume_row', source_key='Other Ltd',

@@ -4862,6 +4862,12 @@ and five steps for Pooja to load the volume grids herself
 (`correspondence/2026-12-15-whatsapp-pooja-volume-grids-how-to-load-DRAFT.md`).
 Nothing pushed to their repository, nothing sent.
 
+After the copy was built: one more test on main only
+(`tests_grid_volume_load`, 25 now) - a grid loaded through the screen,
+then the production calculation run: the record carries 33.4 at the
+Rs 2 lakh slab, renewal 12, and a partner with no motor business holds
+with the reason. Test only; it rides the next delivery.
+
 ### 2026-12-15 (s116) - Volume grids load from the Grid Loads screen
 
 Tanish: take up what is next, no questions, park only what needs a
