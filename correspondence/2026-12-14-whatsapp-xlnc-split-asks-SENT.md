@@ -1,7 +1,10 @@
-# WhatsApp to Pooja - what the XLNC team split still needs (DRAFT)
+# WhatsApp to Pooja - what the XLNC team split still needs - SENT
 
-Status: DRAFT, NOT SENT. Drafted by Claude 2026-12-14. Sending is
-Tanish's own act. Follows `2026-12-10-pooja-whatsapp-xlnc-answers-RAW.md`
+Status: SENT 2026-12-14 11:04 am by Tanish (seen sent, double tick, in
+the screenshot logged as
+`2026-12-14-pooja-whatsapp-xlnc-split-reply-RAW.md`; the sent text
+opens without "Hi Pooja,"). Her reply 1:23 pm: D-99. Drafted by
+Claude. Follows `2026-12-10-pooja-whatsapp-xlnc-answers-RAW.md`
 (D-93). Context: HIER-1 is built on test data (D-96).
 
 Subject: XLNC team split - 4 things needed

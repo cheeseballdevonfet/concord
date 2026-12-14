@@ -1288,6 +1288,22 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   `correspondence/2026-12-14-mail-grid-api-ready-SENT.md`, ask_check
   clean. No key exists on production; none is handed over.
   NOW-AWAITING: Srinivas's pull and his four answers; Tanish's demo.
+- 2026-12-14 13:23 - RECEIVED (WhatsApp, screenshot): Pooja replies to
+  the XLNC team split asks - "1. give a mail to srinivas, keeping me in
+  cc. 2. add this too in the same mail. 3. This should be flexible."
+  and "sharing the reponses in detail".
+  `correspondence/2026-12-14-pooja-whatsapp-xlnc-split-reply-RAW.md`,
+  D-99, three index rows. The screenshot also shows as SENT: the four
+  XLNC asks (11:04 am,
+  `correspondence/2026-12-14-whatsapp-xlnc-split-asks-SENT.md`) and the
+  second-round grid asks (11:05 am,
+  `correspondence/2026-12-14-whatsapp-pooja-volume-grids-round2-SENT.md`).
+  DRAFTED, not sent: the mail to Srinivas, Pooja in cc
+  (`correspondence/2026-12-14-mail-srinivas-xlnc-team-list-DRAFT.md`);
+  the third-round grid asks
+  (`correspondence/2026-12-14-whatsapp-pooja-volume-grids-round3-DRAFT.md`).
+  NOW-AWAITING: her detailed responses (the four second-round grid asks,
+  the worked sheet); Rashi's approval of the grids.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -4238,8 +4254,12 @@ their recalibration into the same commit.>
   BUILT on synthetic data (D-96) - team, upload, rules with approval,
   split with holds and take-back, member logins, downloads, screens.
   NOT done: real data, finance's sign-off of the formula, migration 0054
-  on the local DB, delivery to their repository. Asks drafted:
-  `correspondence/2026-12-14-whatsapp-xlnc-split-asks-DRAFT.md`.]
+  on the local DB, delivery to their repository. Asks SENT
+  2026-12-14 11:04 am:
+  `correspondence/2026-12-14-whatsapp-xlnc-split-asks-SENT.md`.
+  Her reply 1:23 pm (D-99): team list and seller code column from
+  Srinivas by mail (drafted, not sent); the level split is flexible,
+  as built; the worked sheet not answered.]
 - GRID-API-1 (P2, opened 2026-12-08): Pooja asks for the Grid API for live
   commission on the Beyond platform's Online Retail Journey
   (`correspondence/2026-12-03-pooja-mail-grid-api-RAW.md`). Concord has
@@ -4275,7 +4295,8 @@ their recalibration into the same commit.>
   second round. ANSWERED 2026-12-14 (D-97): slab = fresh net premium per
   insurer per month, from November 2026, one grid for BIMafirst and PAY
   MAASTER FINTECH, Concord checks the conditions except the claims
-  ratio, no Pocket. Second round (G8, G9, G10, G12) drafted, not sent.
+  ratio, no Pocket. Second round (G8, G9, G10, G12) SENT 2026-12-14
+  11:05 am, not answered yet.
   BUILT 2026-12-14 on synthetic data (D-98): the slab per insurer per
   month, the conditions, dated settings, pricing through a grid
   dimension, the Volume Slabs screen, the two slab sheets declared and
@@ -4763,6 +4784,17 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-12-14 (s116) - Pooja's reply on the XLNC asks; push confirmed
+
+Tanish pushed; checked: origin/main is 1c9224b, the same as local.
+WhatsApp screenshot transcribed:
+`correspondence/2026-12-14-pooja-whatsapp-xlnc-split-reply-RAW.md`. It
+shows the XLNC asks and the second-round grid asks as sent; both files
+renamed `-SENT`. Her reply (D-99): team list and seller code column from
+Srinivas by mail with her in cc; the level split is flexible, which is
+how it is built. Mail to Srinivas drafted, two asks, `ask_check` stamped,
+not sent. No source changed.
+
 ### 2026-12-14 (s116) - VOLUME-GRIDS-1 built on synthetic data
 
 Tanish: "Yes, build it". Built on her five answers (D-97); our choices
@@ -4831,7 +4863,7 @@ slices 1 to 6 of `docs/HIER_1_BUILD_PLAN.md`; choices in D-96.
   overrides, the recursive method, a partial-recovery take-back and a
   member's own password change are not built.
 - Asks drafted, not sent:
-  `correspondence/2026-12-14-whatsapp-xlnc-split-asks-DRAFT.md`.
+  `correspondence/2026-12-14-whatsapp-xlnc-split-asks-SENT.md`.
 
 ### 2026-12-14 (s116) - Grid API pushed to both; clip re-recorded; mockups built here
 

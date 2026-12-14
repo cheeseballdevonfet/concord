@@ -1,7 +1,9 @@
-# WhatsApp to Pooja - volume grids, second round (DRAFT)
+# WhatsApp to Pooja - volume grids, second round - SENT
 
-Status: DRAFT, NOT SENT. Drafted by Claude 2026-12-14. Sending is
-Tanish's own act. Follows her answers of 2026-12-14 (D-97). Rests on
+Status: SENT 2026-12-14 11:05 am by Tanish, as a reply to her 9:59 am
+answers (seen sent, double tick, in the screenshot logged as
+`2026-12-14-pooja-whatsapp-xlnc-split-reply-RAW.md`; the sent text
+opens "noted all 5."). Not answered yet. Drafted by Claude. Follows her answers of 2026-12-14 (D-97). Rests on
 `docs/VOLUME_GRIDS_1_BUILD_PLAN.md` gates G8, G9, G10 (Age column), G12.
 
 Subject: WhatsApp

@@ -119,8 +119,8 @@ business of Rs 2 lakh per segment, per insurer, per month.
 | G12 | A health slab row names several insurers ("Manipal Cigna, Iffco Tokio, Tata AIG, Raheja"): is the commitment met with each insurer alone or with the row together | Pooja |
 
 G1 to G5 are back (D-97). G8, G9, G10 and G12 are the second round,
-drafted 2026-12-14, not sent:
-`correspondence/2026-12-14-whatsapp-pooja-volume-grids-round2-DRAFT.md`.
+sent 2026-12-14 11:05 am, not answered yet:
+`correspondence/2026-12-14-whatsapp-pooja-volume-grids-round2-SENT.md`.
 
 ## Seams
 
@@ -190,7 +190,7 @@ TP; school bus; three-wheeler TP; health for four insurers), 0.00% format.
 
 G1 to G5 answered 2026-12-14 (D-97,
 `correspondence/2026-12-14-pooja-whatsapp-volume-grids-answers-RAW.md`).
-Send the second round (G8, G9, G10, G12) and the third (the
+The second round (G8, G9, G10, G12) is sent. Send the third (the
 conditions). G6 (Rashi's approval) is still open. Then: finish the
 book shapes, load and activate November for the volume grid type, put
 the partners on it, set the seven settings. Each is a real-data act.

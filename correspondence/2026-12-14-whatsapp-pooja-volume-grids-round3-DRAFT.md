@@ -2,9 +2,9 @@
 
 Status: DRAFT, NOT SENT. Drafted by Claude 2026-12-14. Sending is
 Tanish's own act. Follows her answer of 2026-12-14 (D-97, "check
-everything except claim ratio"). Separate from the round-2 draft
-(`2026-12-14-whatsapp-pooja-volume-grids-round2-DRAFT.md`); send either
-or both.
+everything except claim ratio"). Round 2 went 2026-12-14 11:05 am
+(`2026-12-14-whatsapp-pooja-volume-grids-round2-SENT.md`) and is not
+answered yet.
 
 Subject: WhatsApp
 
