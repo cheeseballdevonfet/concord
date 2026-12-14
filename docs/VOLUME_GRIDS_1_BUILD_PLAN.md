@@ -122,8 +122,9 @@ G1 to G5 are back (D-97). G8, G9, G10 and G12 are the second round,
 sent 2026-12-14 11:05 am:
 `correspondence/2026-12-14-whatsapp-pooja-volume-grids-round2-SENT.md`.
 Her reply 1:28 pm (D-100): G12 separately; G8 and G9 a screenshot;
-G10 not answered. Reply with two pictures drafted, not sent:
-`correspondence/2026-12-14-whatsapp-pooja-volume-grids-round2-reply-DRAFT.md`.
+G10 not answered. Reply with two pictures SENT 2026-12-14, not
+answered yet:
+`correspondence/2026-12-14-whatsapp-pooja-volume-grids-round2-reply-SENT.md`.
 
 ## Seams
 
@@ -204,7 +205,7 @@ TP; school bus; three-wheeler TP; health for four insurers), 0.00% format.
 
 G1 to G5 answered 2026-12-14 (D-97,
 `correspondence/2026-12-14-pooja-whatsapp-volume-grids-answers-RAW.md`).
-The second round is answered in part (D-100). Send the reply with the
-two pictures and the third round (the conditions). G6 (Rashi's approval) is still open. Then: finish the
+The second round is answered in part (D-100) and the reply with the
+two pictures is sent. Send the third round (the conditions). G6 (Rashi's approval) is still open. Then: finish the
 book shapes, load and activate November for the volume grid type, put
 the partners on it, set the seven settings. Each is a real-data act.

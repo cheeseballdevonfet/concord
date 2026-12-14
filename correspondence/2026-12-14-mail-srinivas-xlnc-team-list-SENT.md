@@ -1,7 +1,8 @@
-# Mail to Srinivas - XLNC team list, seller code column, worked sheet (DRAFT)
+# Mail to Srinivas - XLNC team list, seller code column, worked sheet - SENT
 
-Status: DRAFT, NOT SENT. Drafted by Claude 2026-12-14. Sending is
-Tanish's own act. Pooja asked for it as a mail, 2026-12-14 1:23 pm: "give
+Status: SENT 2026-12-14 by Tanish (his word: "ive sent these both"),
+the three-point text below, Pooja in cc. The sent copy itself is not
+on file; this is the text as drafted by Claude. Pooja asked for it as a mail, 2026-12-14 1:23 pm: "give
 a mail to srinivas, keeping me in cc" / "add this too in the same mail"
 / 1:24 pm "give this request on mail in the same mail chain"
 (`2026-12-14-pooja-whatsapp-xlnc-split-reply-RAW.md`, D-99).

@@ -1299,7 +1299,7 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   second-round grid asks (11:05 am,
   `correspondence/2026-12-14-whatsapp-pooja-volume-grids-round2-SENT.md`).
   DRAFTED, not sent: the mail to Srinivas, Pooja in cc
-  (`correspondence/2026-12-14-mail-srinivas-xlnc-team-list-DRAFT.md`);
+  (`correspondence/2026-12-14-mail-srinivas-xlnc-team-list-SENT.md`);
   the third-round grid asks
   (`correspondence/2026-12-14-whatsapp-pooja-volume-grids-round3-DRAFT.md`).
   NOW-AWAITING: her detailed responses (the four second-round grid asks,
@@ -1312,10 +1312,21 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   index rows. The BimaFirst Age column is not answered.
   DRAFTED, not sent: the mail to Srinivas now carries the worked sheet
   (three asks); a reply to her with two pictures
-  (`correspondence/2026-12-14-whatsapp-pooja-volume-grids-round2-reply-DRAFT.md`,
+  (`correspondence/2026-12-14-whatsapp-pooja-volume-grids-round2-reply-SENT.md`,
   pictures in `client_data/volume_grid_screens/`); the third round is
   unchanged.
   NOW-AWAITING: her OK on the two readings; the Age column; Srinivas;
+  Rashi's approval.
+- 2026-12-14 - SENT (Tanish's word: "ive sent these both"; the sent
+  copies are not on file): the reply to Pooja on grid points 2, 3 and
+  4 with the two pictures
+  (`correspondence/2026-12-14-whatsapp-pooja-volume-grids-round2-reply-SENT.md`),
+  and the three-ask mail to Srinivas, Pooja in cc
+  (`correspondence/2026-12-14-mail-srinivas-xlnc-team-list-SENT.md`).
+  Both ask_check stamped before sending. NOT sent, as far as known:
+  the third-round grid asks; the line to Rashi.
+  NOW-AWAITING: Pooja's OK on the two readings and the Age column;
+  Srinivas's team list, seller code column name and worked sheet;
   Rashi's approval.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
@@ -4271,7 +4282,8 @@ their recalibration into the same commit.>
   2026-12-14 11:04 am:
   `correspondence/2026-12-14-whatsapp-xlnc-split-asks-SENT.md`.
   Her reply 1:23 pm (D-99): team list and seller code column from
-  Srinivas by mail (drafted, not sent); the level split is flexible,
+  Srinivas by mail (SENT 2026-12-14, three asks, with the worked
+  sheet); the level split is flexible,
   as built. D-100: the worked sheet goes in the same mail; the same
   share at each level for now; an empty level's share to the partner.]
 - GRID-API-1 (P2, opened 2026-12-08): Pooja asks for the Grid API for live
@@ -4312,7 +4324,7 @@ their recalibration into the same commit.>
   ratio, no Pocket. Second round (G8, G9, G10, G12) SENT 2026-12-14
   11:05 am. D-100: G12 separately, as built. G8 and G9 rested on
   hidden rows and columns (our misreading); a confirm with two pictures
-  is drafted, not sent. G10 not answered.
+  was SENT 2026-12-14, not answered yet. G10 asked again in it.
   BUILT 2026-12-14 on synthetic data (D-98): the slab per insurer per
   month, the conditions, dated settings, pricing through a grid
   dimension, the Volume Slabs screen, the two slab sheets declared and
@@ -4799,6 +4811,13 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-14 (s116) - Reply to Pooja and mail to Srinivas marked sent
+
+Tanish: "ive sent these both". Both files renamed `-SENT`; the sent
+copies are not on file. Section 2, the two backlog rows, D-100 and both
+build plans updated. Still unsent as far as known: the third-round grid
+asks and the line to Rashi. No source changed.
 
 ### 2026-12-14 (s116) - GRID-HIDDEN-1: the loader refuses a value the sheet does not show
 

@@ -1,7 +1,8 @@
-# WhatsApp to Pooja - grid points 2, 3 and 4, with two screenshots (DRAFT)
+# WhatsApp to Pooja - grid points 2, 3 and 4, with two screenshots - SENT
 
-Status: DRAFT, NOT SENT. Drafted by Claude 2026-12-14. Sending is
-Tanish's own act. Answers her 1:28 pm message ("please share a screenshot
+Status: SENT 2026-12-14 by Tanish (his word: "ive sent these both").
+The sent copy itself is not on file; this is the text as drafted by
+Claude. Answers her 1:28 pm message ("please share a screenshot
 for this" / "if still issues share a screenshot",
 `2026-12-14-pooja-whatsapp-xlnc-split-reply-RAW.md`).
 
