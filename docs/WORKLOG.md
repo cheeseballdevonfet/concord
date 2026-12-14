@@ -4152,8 +4152,11 @@ their recalibration into the same commit.>
   (the one line removed in his urls.py is our own import); 3,496 tests
   pass from that exact tree on SQLite (20 skipped: no client files
   there). The new migrations carry no conditional unique constraint. NOT
-  run on MySQL. PREPARED, NOT PUSHED: the commit (be7628a) sits in a
-  scratch clone; the push is Tanish's.
+  run on MySQL here. PUSHED 2026-12-15 by Tanish's own hand:
+  ac30e6d..be7628a, a fast-forward, read back be7628a. Their test
+  workflow on be7628a (MySQL 8.1): completed, success (18:30-18:34 UTC,
+  2026-12-14). origin main 884a9e1..c80c641 the same minute. Production
+  needs a pull, `migrate`, the front end rebuilt and a restart.
 - XLS-XLSB-1 (P1, opened 2026-11-20): Concord refuses old binary .xls and
   .xlsb statement files by design (`misfile.py`); Go Digit (.xlsb), Shriram
   and Manipal Cigna (.xls) send them. It has stopped the client three times
@@ -4835,6 +4838,16 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-15 (s116) - Delivery pushed to their repository; their MySQL tests green
+
+Tanish pushed both himself (terminal output shared): their repository
+ac30e6d..be7628a, origin 884a9e1..c80c641. Read back: their main is
+be7628a; their test workflow on it completed with success (MySQL 8.1,
+18:30-18:34 UTC). Production is unchanged until Srinivas pulls, migrates,
+rebuilds the front end and restarts; the pull note for him is drafted,
+not sent. Still unsent as far as known: the grid-upload reply to Pooja,
+the third round (two asks), the line to Rashi.
 
 ### 2026-12-14 (s116) - Delivery to their repository prepared, not pushed
 

@@ -18,4 +18,5 @@ No new packages. It brings: Grid Loads now says the next step in plain words, gr
 ## Notes (not part of the message)
 
 - The copy is one commit on their head ac30e6d, built from `mysql-copy`
-  34fc5f2. It sits unpushed in a scratch clone until Tanish pushes it.
+  34fc5f2. PUSHED by Tanish 2026-12-15 (be7628a); their MySQL test run on
+  it completed with success. This note can go now.
