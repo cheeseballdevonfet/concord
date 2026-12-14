@@ -23,8 +23,8 @@ To switch it on:
    and restart. No new packages.
 2. Set `BEYOND_API_TOKEN` on the server to your lead API token. Only the
    "Beyond leads" check screen needs it.
-3. An Admin opens Configure > Grid API > API keys and makes the key your
-   platform will call with.
+3. An Admin opens Grid API (left rail, under CONFIG), then the API keys
+   tab, and makes the key your platform will call with.
 
 We ran 1,200 of your live leads through it. Every lead with a plan got a
 clean answer: 182 priced, the rest refused with a named reason. To price

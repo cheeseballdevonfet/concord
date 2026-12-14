@@ -9,7 +9,11 @@ The local database is migrated and the Beyond token is in place.
 
 1. Start the backend: `.venv\Scripts\python backend\manage.py runserver`
 2. Start the frontend: `npm --prefix frontend run dev`
-3. Open `http://localhost:5173`, sign in as an Admin, Configure > Grid API.
+3. Open `http://localhost:5173`, sign in as an Admin, then click Grid API
+   in the left rail (under CONFIG).
+
+Walked start to finish 2026-12-14, every step below. Not covered: typing
+the Admin password (the walk used a session made for it).
 
 ## Demo order
 
@@ -20,10 +24,21 @@ The local database is migrated and the Beyond token is in place.
    does not guess.
 4. Scroll down: the exact JSON their server sends and gets back.
 5. **Beyond leads.** Live leads from the Beyond platform, each with its
-   estimate. Open a green row (where the rate came from) and a blue row
-   (why not).
-6. **API keys.** Make a key: shown once. Show the call counts. Revoke one.
+   estimate. The list takes about 7 seconds and shows the last 7 days.
+   Open a green row (where the rate came from) and a blue row (why not).
+6. **API keys.** The list starts empty. Make a key: shown once. Click
+   Copy, then run the call below in PowerShell with the key pasted in:
+   "Calls today" goes to 1. Revoke the key: the same call now fails 401.
 7. **How to call it.** The fields, the three answers, the reason codes.
+
+The call for step 6 (one line; replace YOUR_KEY):
+
+```
+Invoke-RestMethod -Method Post -Uri http://localhost:5173/api/quote/estimate/ -Headers @{'X-API-Key'='YOUR_KEY'} -ContentType 'application/json' -Body '{"partner_code":"XLNC","product":"HEALTH","insurer":"Niva Bupa Health Insurance Company Limited","business_type":"FRESH","net_premium":"19316.21","sum_insured":"1000000"}'
+```
+
+It answers status OK, rate 18.00. The curl on the screen is for their
+Linux server; it does not paste into PowerShell.
 
 ## What to say if asked
 

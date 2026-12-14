@@ -4776,6 +4776,15 @@ from the locked look, then sign-off, then the rebuild. The Grid API
 screen was built before any mockup; the built screen and the clip are
 what Tanish signs off. SIGNED OFF the same day: "Yes, signed off".
 
+**Runbook walked (Tanish asked: did it run as documented).** Both servers
+start by the two commands; all four tabs work on the real local data,
+every call 200. Key make, one counted call, revoke and the 401 after it
+were done on a throwaway copy, so the local key list stays empty. Three
+gaps fixed in the runbook: the rail says CONFIG, a new key shows no
+calls until one is made, and the on-screen curl does not paste into
+PowerShell (a tested PowerShell call is now in the runbook). Not
+covered: typing the Admin password.
+
 **Also.** A Grid API section in `docs/USER_GUIDE.md`. The runbook names
 production, not Render. The mail draft to Srinivas carries the switch-on
 steps; ask_check clean. Not known: production's partner and insurer

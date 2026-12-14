@@ -188,7 +188,7 @@ The rate books, by month and partner slab.
 - Rate Grids shows what is active for a month, cell by cell.
 
 ## Grid API
-Configure > Grid API. A live commission estimate for the Beyond platform:
+Grid API, in the left rail under CONFIG. A live commission estimate for the Beyond platform:
 the same grid and rules as the monthly run, on a quote instead of a
 policy. An estimate saves nothing.
 - Try a quote: pick a sample or fill the quote. The answer shows the rate,
