@@ -4812,6 +4812,13 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-12-14 (s116) - Pocket ask dropped from the third round
+
+Tanish: her answer 5 is clear enough. Agreed: Pocket is not in Concord,
+so its share cannot be checked and is left out (D-101); the setting is 0.
+The third round is now two asks (a missed share; the mix on the whole
+book or per insurer), `ask_check` re-stamped, not sent. No source changed.
+
 ### 2026-12-14 (s116) - Reply to Pooja and mail to Srinivas marked sent
 
 Tanish: "ive sent these both". Both files renamed `-SENT`; the sent

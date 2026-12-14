@@ -12,7 +12,7 @@ see "Review findings".
   net premium from the month's uploads against the slab floors. Worked
   out live, never stored. Each insurer alone.
 - **The conditions**: health share, motor share, health fresh mix. Not the
-  claims ratio (D-97). Pocket can only be left out.
+  claims ratio (D-97). Pocket is left out (D-101).
 - **Settings** (`VolumeConfig`): three floors and four percents, dated,
   set by Finance or Admin on the screen, audited. No default in code.
 - **Pricing**: the slab is a grid dimension (`commitment_slab`). The
@@ -33,9 +33,9 @@ Anything unanswered holds the policy with the reason; nothing is guessed.
 
 | Held | Until |
 |------|-------|
-| Every volume partner's fresh health and motor policy | the seven settings are set (Pocket share 0 = leave Pocket out) |
-| A partner under the health or motor share | she says what is paid then (round 3, ask 2) |
-| A health line whose two mix readings disagree | she says which reading (round 3, ask 3) |
+| Every volume partner's fresh health and motor policy | the seven settings are set (Pocket share is 0, D-101) |
+| A partner under the health or motor share | she says what is paid then (round 3, ask 1) |
+| A health line whose two mix readings disagree | she says which reading (round 3, ask 2) |
 | A line with a policy not settled as fresh, when it could change the slab | the plan type is corrected |
 | Loading the slab books | G6 Rashi's approval, G8, G9 |
 | The BimaFirst / Pay Maaster grid | G10, G11 |
@@ -46,7 +46,7 @@ SBI / New India / United rows, the motor category lists, the BimaFirst
 grid. The volume grid type itself (a `PartnerSlab` with `is_volume` on)
 is made with the first load; no partner is on one.
 
-Round 3, three asks, drafted, not sent:
+Round 3, two asks (Pocket dropped, D-101), drafted, not sent:
 `correspondence/2026-12-14-whatsapp-pooja-volume-grids-round3-DRAFT.md`.
 
 ## What she asked
