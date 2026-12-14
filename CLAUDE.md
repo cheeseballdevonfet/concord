@@ -121,9 +121,9 @@ any payout generate on real data each still need a fresh per-act sign-off.
   set, ONE design-token system, every state designed. A mockup is SIGNED OFF
   before screens get built, by the fixed route in
   `docs/MOCKUP_SPEC_PROTOCOL.md`: I author the SPEC into `docs/mockup-specs/`
-  -> the user runs it through Claude Design (which holds the LOCKED look) ->
-  the user signs it off -> I REBUILD in-app from production components, never
-  porting the mockup's raw code. Polish serves clarity: render every figure
+  -> I BUILD the mockup here from the LOCKED look (D-95: no outside design
+  tool) -> the user signs it off -> I REBUILD in-app from production
+  components, never porting the mockup's raw code. Polish: render every figure
   with its provenance and make HOLD/mismatch LOUD; presentation reclassifies
   nothing. Full charter: `docs/UX_PRINCIPLES.md`.
 - PLAIN AND SHORT, EVERYWHERE (user directives 2026-08-27 + 2026-09-02,

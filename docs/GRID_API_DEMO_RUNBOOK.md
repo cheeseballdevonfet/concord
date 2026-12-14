@@ -35,15 +35,19 @@ The local database is migrated and the Beyond token is in place.
 - Not priced today, by reason: Pocket (no grid), SIBL (in-house), cars
   without an OD premium (the lead API does not carry it).
 
-## Put it on a server
+## Put it on production (their server)
 
-1. `git push origin main` (the deploy runs the migration itself).
-2. Set the environment variable `BEYOND_API_TOKEN` on the server to the
-   token from Srinivas's mail of 2026-12-11. Without it only the "Beyond
-   leads" tab is off; the API itself works.
-3. Sign in as Admin, Grid API > API keys > make a key for "Beyond
-   platform". Copy it once. Hand it to Srinivas directly, not by mail.
-4. Send him `docs/GRID_API_SPEC.md` with the draft
+Our Render instance is suspended (unpaid bill), so nothing deploys there.
+Production is BeyondSure's own server, fed from their GitHub repository.
+
+1. The code reaches their repository as one commit (the ledger names it).
+2. Srinivas pulls it, runs `python manage.py migrate` (one new migration:
+   two tables for API keys), rebuilds the front end and restarts.
+3. He sets `BEYOND_API_TOKEN` on the server to his own lead API token.
+   Without it only the "Beyond leads" tab is off; the API itself works.
+4. An Admin there opens Grid API > API keys and makes the key for the
+   Beyond platform. It is their key on their server: nothing to hand over.
+5. Send him `docs/GRID_API_SPEC.md` with the draft
    `correspondence/2026-12-14-mail-grid-api-ready-DRAFT.md`.
 
 ## Already done on this machine, still to do on a server
@@ -56,8 +60,8 @@ Done locally 2026-12-14, each after a backup, each audited:
   Insurance Company Limited", "Niva Bupa Health Insurance Co Ltd",
   "Aditya Birla Health Insurance Co Ltd".
 
-On a server both are still to do: the partner sync by the usual hosted
-apply, the three aliases on your word (three audited rows).
+On production both depend on their own master: a partner code or insurer
+spelling it does not know answers "not available" with that reason.
 
 ## Limits to know
 

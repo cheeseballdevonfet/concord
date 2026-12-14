@@ -33,7 +33,7 @@ instead of by folder.
 | `docs/DECISIONS.md` | The settled-answer register. Check before asking the user or the client anything. |  |
 | `docs/FAILURE_MODES.md` | The failure-mode catalog and what is machine-enforced vs convention. |  |
 | `docs/FIX_DOSSIER.md` | Append-only reasoning behind every money-path fix. Gate-enforced by scripts/fix_proof.py. |  |
-| `docs/MOCKUP_SPEC_PROTOCOL.md` | The fixed route for any new screen: spec -> Claude Design -> sign-off -> rebuild from production components. |  |
+| `docs/MOCKUP_SPEC_PROTOCOL.md` | The fixed route for any new screen: spec -> mockup built here from the locked look -> sign-off -> rebuild from production components. |  |
 | `docs/PROPAGATION_MAP.md` | Every single-source choice set and the surfaces derived from it. Read before adding a member to any of them. |  |
 | `docs/RULES.md` | Standing working rules for this repo. |  |
 | `docs/RUNBOOK_MONTHLY.md` | How to close one payout cycle, screen by screen, with who does what and what to do when something holds. |  |
@@ -70,7 +70,7 @@ instead of by folder.
 | `docs/VOLUME_GRIDS_1_BUILD_PLAN.md` | VOLUME-GRIDS-1 build plan (2026-12-14): the volume-based and partner-specific grids of 2026-12-10 - what the books say, what it changes, gates, what is not reviewed yet. |  |
 | `docs/audit-2026-08/` | The 2026-08 system-wide audit: append-only findings log + narrative. Read it with scripts/audit_log.py --report, never from memory. |  |
 | `docs/handover/` | The handover documents for the client: the technology stack; the technical and functional documentation for their IT and Finance teams; and the developer reference, a map of the code for whoever fixes or extends it. Written for readers who did not build Concord; kept true to the code. |  |
-| `docs/mockup-specs/` | Authored mockup SPECS plus the received Claude Design mockups they produced. |  |
+| `docs/mockup-specs/` | Authored mockup SPECS plus the mockups drawn from them (Claude Design exports before 2026-12-14, built here after). |  |
 | `docs/probes/` | Executable probes. A probe is re-run, never believed from prose. Each names the claim it tests. |  |
 
 ## HISTORICAL (43)

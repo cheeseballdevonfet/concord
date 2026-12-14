@@ -187,6 +187,22 @@ The rate books, by month and partner slab.
   rather than paying a made-up zero.
 - Rate Grids shows what is active for a month, cell by cell.
 
+## Grid API
+Configure > Grid API. A live commission estimate for the Beyond platform:
+the same grid and rules as the monthly run, on a quote instead of a
+policy. An estimate saves nothing.
+- Try a quote: pick a sample or fill the quote. The answer shows the rate,
+  the commission, each step of the sum and the grid cell it came from.
+  "Not available" always names the reason; no rate is ever guessed.
+- Beyond leads: reads live leads from the Beyond platform for a date range
+  and shows the estimate for each. Read-only; no customer detail is shown
+  or stored. It needs the Beyond API token on the server
+  (`BEYOND_API_TOKEN`); without it only this tab is off.
+- API keys (Admin only): make a key for the system that will call the API.
+  The key is shown once, so copy it then. Revoke stops a key at once.
+- How to call it: the fields, the three answers and the reason codes, for
+  the calling system's developer.
+
 ## Partners
 The partner master: type (which slab, 70% or 85%), GST status, TDS basis,
 aliases and the payability switch. Corrections are audited; figures

@@ -47,11 +47,16 @@ Three actors, three non-overlapping jobs:
    the existing component inventory. It does NOT decide colors, type,
    spacing, or motion values.
 
-2. **Claude Design (the external design tool) applies the LOCKED design
-   system and returns the LOOK.** It takes the spec and renders a single
-   self-contained static HTML mockup with the locked Concord ("Meadow")
-   design system applied, renders every state the spec enumerates, and
-   invents no domain data and no behavior beyond what the spec describes.
+2. **Claude Code builds the MOCKUP here, from the LOCKED look.** Claude
+   Design is discontinued (Tanish, 2026-12-14, D-95): there is no outside
+   design tool. The assistant renders the spec as a single self-contained
+   static HTML mockup with the locked Concord ("Meadow") design system
+   applied - the tokens, icon set and prototypes in
+   `frontend/design-reference/` are the authority for the look, never
+   taste - renders every state the spec enumerates, checks it in a browser
+   in both themes, and sends the file to the user. It invents no domain
+   data and no behavior beyond what the spec describes. The spec still
+   comes FIRST: the mockup is drawn from it, and sign-off is against it.
 
 3. **The user signs off the mockup.** The mockup is the artifact reviewed -
    the visual + structural result, against the spec. Nothing is built until
@@ -63,8 +68,9 @@ states, but assemble from the shipped component inventory. The mockup's raw
 HTML/CSS/JS is a VISUAL + STRUCTURAL reference only and is NEVER ported into
 the React source (see `frontend/README.md`).
 
-Boundary restated: the assistant owns the WHAT and the wire-up; the design
-tool owns the LOOK; the user owns the go/no-go. The design-reference's
+Boundary restated: the assistant owns the WHAT, the mockup and the
+wire-up; the locked design-reference owns the LOOK; the user owns the
+go/no-go. The design-reference's
 authority is the LOOK; its domain/data assumptions are corrected to the
 proposal-built system, never the reverse.
 
@@ -72,14 +78,13 @@ proposal-built system, never the reverse.
 
 ## 3. The spec template (every mockup spec has these sections, in order)
 
-The spec is addressed TO the design tool, in second person, and is
-SELF-CONTAINED (the tool cannot see the repo). It mirrors the repo's per-
+The spec is SELF-CONTAINED: a reader who cannot see the repo can follow it
+(the user reads it beside the mockup). It mirrors the repo's per-
 screen facets (PURPOSE / LAYOUT / COMPONENTS / DATA / INTERACTIONS / STATES,
 `docs/UI_STRUCTURE.md`) expanded into:
 
 1. **Context / Goal** - what the screen is for, who needs it, the single job
-   it does. State that it is a mockup request and that the tool cannot see the
-   codebase.
+   it does.
 2. **Users + roles** - who uses it; which roles view vs edit; what a
    role-locked user sees. Name the exact roles.
 3. **Placement** - nav group, rail label, route path; new destination or a
@@ -87,8 +92,8 @@ screen facets (PURPOSE / LAYOUT / COMPONENTS / DATA / INTERACTIONS / STATES,
 4. **Layout regions & hierarchy** - regions top-to-bottom / left-to-right,
    their weight, primary vs secondary. Reference intended in-app components BY
    ROLE ("a right-side detail drawer like the app's record drawer", "a
-   segmented filter like the app's segmented control") so the tool renders an
-   equivalent and the assistant wires the real one.
+   segmented filter like the app's segmented control") so the mockup draws an
+   equivalent and the build wires the real one.
 5. **Element-by-element inventory** - every control: label, type
    (button/input/select/toggle/row/chip/tab), states (default/hover/focus/
    disabled/active/error), affordance, and exactly what it does on
@@ -118,16 +123,16 @@ screen facets (PURPOSE / LAYOUT / COMPONENTS / DATA / INTERACTIONS / STATES,
 
 Optionally close with **Build notes (not part of the mockup)** - backend
 prerequisites the WIRE-BACK needs (a missing endpoint, an exact machine key to
-bind) that the design tool should ignore.
+bind) that the mockup does not draw.
 
 Keep every figure explainable: the UI renders each value and its provenance;
 presentation reclassifies nothing.
 
 ---
 
-## 4. Output format to request from the design tool
+## 4. Output format of the mockup
 
-Every spec ends by restating this exact ask:
+Every mockup is built to this exact shape:
 
 - **A SINGLE self-contained static HTML artifact.** Inline CSS only (and only
   minimal, presentational inline JS if a state truly needs it); NO external
@@ -162,7 +167,7 @@ a layout that the real data breaks.
 ## 5. Wire-back step (after sign-off)
 
 The signed-off mockup is saved next to its spec as
-`docs/mockup-specs/<name>.mockup.html`. It is a RECEIVED design artifact - a
+`docs/mockup-specs/<name>.mockup.html`. It is a sign-off artifact - a
 visual/structural reference we rebuild FROM, never ship-source - so it is
 ASCII-exempt (preship `GENERATED_PATTERNS` skips `*.mockup.html`, like the
 `design-reference/` dir). The authored `.md` spec beside it stays scanned. It
@@ -185,7 +190,7 @@ durable record is wanted.
 
 ## 6. Checklists
 
-**Before sending the spec to the design tool:**
+**Before building the mockup from the spec:**
 
 - [ ] Every template section (1-11) is filled; none stubbed.
 - [ ] Grounded in the REAL backend: only real fields, endpoints, role gates;
@@ -194,12 +199,12 @@ durable record is wanted.
       submitting / write-failure and every domain edge.
 - [ ] Synthetic data only; held/absent values shown as dash + reason.
 - [ ] Anything needing new backend is labeled OPTIONAL/FUTURE and secondary.
-- [ ] The output-format ask (single self-contained static HTML, all states,
-      both themes stacked) is restated at the end.
-- [ ] Spec is self-contained and addressed to the tool in second person.
+- [ ] The mockup follows section 4 (single self-contained static HTML, all
+      states, both themes stacked) and uses only the locked tokens and icons.
+- [ ] Spec is self-contained; the mockup was opened in a browser, both themes.
 - [ ] ASCII only.
 
-**After the mockup returns / before building:**
+**After the user has seen the mockup / before building the screen:**
 
 - [ ] User has signed off the mockup.
 - [ ] Every spec'd state is present in the artifact.
