@@ -4141,6 +4141,19 @@ their recalibration into the same commit.>
   (MySQL 8.1): completed, success (00:44-00:48 UTC). Production needs a pull, `migrate`, the front end
   rebuilt and a restart; `BEYOND_API_TOKEN` is optional (leads tab only).
   Production needs a pull, the front end rebuilt, and a restart.
+  2026-12-14 (HIER-1, VOLUME-GRIDS-1, GRID-HIDDEN-1, GRID-LOADS-NEXT-1) on
+  Tanish's "Yes, prepare it": their head was still ac30e6d. main merged
+  into `mysql-copy` (34fc5f2; full gate 12/0, 3,598 tests with his, 19
+  source files re-proven red). Branch only: `0056_merge_volume_grids_
+  mysql_safe` joins this copy's line with main's 0054 and 0055 (no schema
+  change of its own); the data-move tool sorts the nine new tables (the
+  setup kept, a month's split dropped). The copy (629 files) as ONE commit
+  on ac30e6d: 67 files, 36 new, nothing deleted, no line of his removed
+  (the one line removed in his urls.py is our own import); 3,496 tests
+  pass from that exact tree on SQLite (20 skipped: no client files
+  there). The new migrations carry no conditional unique constraint. NOT
+  run on MySQL. PREPARED, NOT PUSHED: the commit (be7628a) sits in a
+  scratch clone; the push is Tanish's.
 - XLS-XLSB-1 (P1, opened 2026-11-20): Concord refuses old binary .xls and
   .xlsb statement files by design (`misfile.py`); Go Digit (.xlsb), Shriram
   and Manipal Cigna (.xls) send them. It has stopped the client three times
@@ -4822,6 +4835,15 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-14 (s116) - Delivery to their repository prepared, not pushed
+
+On Tanish's "Yes, prepare it". main merged into `mysql-copy` (34fc5f2,
+full gate green) and the source copy built from it as one commit
+(be7628a) on their head ac30e6d, in a scratch clone outside the repo.
+Detail in CLIENT-FORK-1. A four-step pull note for Srinivas is drafted
+(`correspondence/2026-12-14-whatsapp-srinivas-pull-update-DRAFT.md`), to
+send after the push. Nothing pushed to their repository, nothing sent.
 
 ### 2026-12-14 (s116) - GRID-LOADS-NEXT-1: Grid Loads says the next step in plain words
 
