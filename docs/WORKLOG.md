@@ -4157,6 +4157,15 @@ their recalibration into the same commit.>
   workflow on be7628a (MySQL 8.1): completed, success (18:30-18:34 UTC,
   2026-12-14). origin main 884a9e1..c80c641 the same minute. Production
   needs a pull, `migrate`, the front end rebuilt and a restart.
+  NEXT DELIVERY PREPARED 2026-12-15, NOT PUSHED: main (8b9f290) merged
+  into `mysql-copy` (cb4c13b, full gate green, 3,681 tests) with the
+  merge migration 0057 and `GridLoadBook` in the data-move tool's KEEP
+  list. The copy (636 files) as ONE commit (c177805) on their head
+  be7628a, fetched the same hour: 32 files, 7 new, 25 changed, nothing
+  deleted; 3,579 tests pass from that exact tree on SQLite (48 skipped:
+  no client files there). The one new migration creates one table with
+  a plain unique constraint. NOT run on MySQL here. The push is
+  Tanish's.
 - XLS-XLSB-1 (P1, opened 2026-11-20): Concord refuses old binary .xls and
   .xlsb statement files by design (`misfile.py`); Go Digit (.xlsb), Shriram
   and Manipal Cigna (.xls) send them. It has stopped the client three times
@@ -4842,6 +4851,16 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-15 (s116) - Next delivery to their repository prepared, not pushed
+
+The volume screen load and its guards, as one commit (c177805) on their
+head be7628a, in a scratch clone outside the repo. Detail in
+CLIENT-FORK-1. Two notes drafted, neither sent: a pull note for Srinivas
+(`correspondence/2026-12-15-whatsapp-srinivas-pull-volume-grids-DRAFT.md`)
+and five steps for Pooja to load the volume grids herself
+(`correspondence/2026-12-15-whatsapp-pooja-volume-grids-how-to-load-DRAFT.md`).
+Nothing pushed to their repository, nothing sent.
 
 ### 2026-12-15 (s116) - Volume grids load from the Grid Loads screen
 
