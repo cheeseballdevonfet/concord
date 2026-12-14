@@ -4254,8 +4254,9 @@ their recalibration into the same commit.>
   (CLIENT-FORK-1). Render is suspended, so nothing deployed there.
   OPEN: Srinivas's pull, migrate and `BEYOND_API_TOKEN` on production; an
   Admin there makes the key; the mail to Srinivas (drafted); G3 (what the
-  partner is shown) to Pooja; Tanish's sign-off of the built screen
-  (D-95: no outside design tool; the screen and clip stand as the mockup).]
+  partner is shown) to Pooja. SCREEN SIGNED OFF 2026-12-14 as built
+  (Tanish: "Yes, signed off"; D-95, the screen and clip stood as the
+  mockup).]
 - VOLUME-GRIDS-1 (P1, opened 2026-12-14): Pooja's volume-based and
   partner-specific grids of 2026-12-10
   (`correspondence/2026-12-10-pooja-mail-volume-grids-RAW.md`). A volume
@@ -4773,7 +4774,7 @@ machine the token file was already in place; no key was made anywhere.
 `docs/MOCKUP_SPEC_PROTOCOL.md` now say: spec, then the mockup built here
 from the locked look, then sign-off, then the rebuild. The Grid API
 screen was built before any mockup; the built screen and the clip are
-what Tanish signs off.
+what Tanish signs off. SIGNED OFF the same day: "Yes, signed off".
 
 **Also.** A Grid API section in `docs/USER_GUIDE.md`. The runbook names
 production, not Render. The mail draft to Srinivas carries the switch-on
