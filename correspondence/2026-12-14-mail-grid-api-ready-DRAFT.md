@@ -1,19 +1,30 @@
 # Mail to Srinivas - the Grid API is ready - DRAFT
 
 > **STATUS: DRAFT. NOT SENT.** Tanish sends it himself, from his own
-> mailbox, on the Grid API thread. Attach `docs/GRID_API_SPEC.md` (or its
-> text) and, if the demo does not happen, the clip
-> `client_data/grid_api_demo/concord-grid-api-explainer.webm`.
-> The API key is NOT sent by mail: hand it over directly.
+> mailbox, on the Grid API thread. Attach `docs/GRID_API_SPEC.md` and the
+> clip `client_data/grid_api_demo/concord-grid-api-explainer.webm` (22 MB;
+> a Drive link if the mailbox refuses it).
+> The code is already on their repository (ac30e6d, pushed 2026-12-14).
+> No key is sent: an Admin makes it on their own server.
 
 **Subject:** Re: Request to Share Grid API for Beyond Platform - Online Retail Journey
 
 Hello Srinivas,
 
 Thank you for the lead and product APIs. The Grid API is built and tested
-against them. The spec is attached: one POST per quote, a key in the
+against them, and the code is on your repository (commit ac30e6d). The
+spec and a short clip are attached: one POST per quote, a key in the
 header, the answer is the partner's rate and commission, or "not
 available" with a reason.
+
+To switch it on:
+
+1. Pull ac30e6d, run `python manage.py migrate`, rebuild the front end
+   and restart. No new packages.
+2. Set `BEYOND_API_TOKEN` on the server to your lead API token. Only the
+   "Beyond leads" check screen needs it.
+3. An Admin opens Configure > Grid API > API keys and makes the key your
+   platform will call with.
 
 We ran 1,200 of your live leads through it. Every lead with a plan got a
 clean answer: 182 priced, the rest refused with a named reason. To price
@@ -26,8 +37,6 @@ more of them we need four things from your side:
 **3. Premium paying term:** for life, can the quote call send the PPT?
 
 **4. Partner code:** your leads carry INSJITO; the vendor list gives Insurance JITO the code VICTRY. Which code is right?
-
-I will share the key with you directly once you are ready to call it.
 
 Regards,
 Tanish

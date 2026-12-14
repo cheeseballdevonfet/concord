@@ -1280,11 +1280,13 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   the gitignored `client_data/beyond_api_token.txt`).
   `correspondence/2026-12-11-srinivas-mail-lead-api-RAW.md`. Both calls
   answer 200. GRID-API-1 built on it (D-94).
-  DRAFT, NOT SENT: the Grid API is ready, with the spec and four asks
-  (business type, OD premium, PPT, the INSJITO / VICTRY code),
+  DRAFT, NOT SENT: the Grid API is ready, with the switch-on steps (pull
+  ac30e6d, migrate, rebuild, restart, set `BEYOND_API_TOKEN`, an Admin
+  makes the key), the spec, the clip and four asks (business type, OD
+  premium, PPT, the INSJITO / VICTRY code),
   `correspondence/2026-12-14-mail-grid-api-ready-DRAFT.md`, ask_check
-  clean. NOTHING SENT; no key handed over.
-  NOW-AWAITING: Tanish's demo, push, send and key hand-over.
+  clean. NOTHING SENT. No key exists on production; none is handed over.
+  NOW-AWAITING: Tanish's demo and send; Srinivas's pull.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -4073,6 +4075,19 @@ their recalibration into the same commit.>
   nothing deleted, no migration, no new package; 3,238 tests pass from
   that exact tree on SQLite. Pushed 566e8fb..7e86699, read back. Their
   test workflow on 7e86699: completed, success (16:47-16:51 UTC).
+  2026-12-14 (GRID-API-1) on Tanish's "push code": their head was still
+  7e86699. main merged into `mysql-copy` (fca594c; full gate 12/0, 3,425
+  tests with his; frontend 517). Two things on the branch only: this
+  copy already has its own 0053 migration, applied on production, so
+  `0054_merge_api_clients_mysql_safe` joins it with main's
+  `0053_api_clients` (no schema change of its own); and the data-move
+  tool lists the two new tables as not carried (a key belongs to the
+  server it was made on). The copy (593 files) as ONE commit on 7e86699:
+  26 files, 16 new, nothing deleted, no line of his removed (urls, App
+  and client gain ours); 3,323 tests pass from that exact tree on SQLite.
+  Pushed 7e86699..ac30e6d, read back. Their test workflow on ac30e6d
+  (MySQL 8.1): completed, success (00:44-00:48 UTC). Production needs a pull, `migrate`, the front end
+  rebuilt and a restart; `BEYOND_API_TOKEN` is optional (leads tab only).
   Production needs a pull, the front end rebuilt, and a restart.
 - XLS-XLSB-1 (P1, opened 2026-11-20): Concord refuses old binary .xls and
   .xlsb statement files by design (`misfile.py`); Go Digit (.xlsb), Shriram
@@ -4234,10 +4249,13 @@ their recalibration into the same commit.>
   [2026-12-14: BUILT (D-94) after Srinivas sent Beyond's lead and product
   APIs on 2026-12-11. `POST /api/quote/estimate/` with a key; the Grid API
   screen under Configure; spec `docs/GRID_API_SPEC.md`; runbook
-  `docs/GRID_API_DEMO_RUNBOOK.md`. Local only: NOT pushed, NOT on hosted,
-  no key handed over. OPEN: Tanish's push and deploy, `BEYOND_API_TOKEN`
-  on the server, the key hand-over, the mail to Srinivas (drafted), G3
-  (what the partner is shown) to Pooja, a mockup spec for the screen.]
+  `docs/GRID_API_DEMO_RUNBOOK.md`. PUSHED 2026-12-14 on Tanish's "push
+  code": origin d39f608..b8b46a6, and their repository 7e86699..ac30e6d
+  (CLIENT-FORK-1). Render is suspended, so nothing deployed there.
+  OPEN: Srinivas's pull, migrate and `BEYOND_API_TOKEN` on production; an
+  Admin there makes the key; the mail to Srinivas (drafted); G3 (what the
+  partner is shown) to Pooja; Tanish's sign-off of the built screen
+  (D-95: no outside design tool; the screen and clip stand as the mockup).]
 - VOLUME-GRIDS-1 (P1, opened 2026-12-14): Pooja's volume-based and
   partner-specific grids of 2026-12-10
   (`correspondence/2026-12-10-pooja-mail-volume-grids-RAW.md`). A volume
@@ -4727,6 +4745,40 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-14 (s116) - Grid API pushed to both; clip re-recorded; mockups built here
+
+Tanish: the clip "look weird"; "push code make the api token thing";
+"claude design is discontinued.. so we gotta build ui mockups here only";
+"hosted is suspended ... deliver these files via github". NOTHING SENT.
+
+**Clip.** The first clip was cropped: grey bands right and bottom, the
+captions cut off. Cause: the recorder's full-Chrome headless window is
+1264x704 whatever the viewport; the stills I had checked are not the
+video. Re-recorded with the headless shell at a true 1280x800 and checked
+on frames taken from the video itself (5 min 18 s, 22 MB). In
+`client_data/grid_api_demo/` with five stills and a copy of the spec.
+
+**Pushed.** origin d39f608..b8b46a6 (Render is suspended for the unpaid
+bill, so nothing deployed). Their repository 7e86699..ac30e6d through
+`mysql-copy` (fca594c), detail in CLIENT-FORK-1; their test workflow on
+ac30e6d: completed, success (00:44-00:48 UTC). Production is unchanged until Srinivas pulls and migrates.
+
+**The token and the key.** On production both are theirs: Srinivas sets
+`BEYOND_API_TOKEN` (his own token, leads tab only), an Admin makes the
+key on the API keys tab. We hold no access to that server. On this
+machine the token file was already in place; no key was made anywhere.
+
+**Mockups (D-95).** Claude Design is discontinued. CLAUDE.md and
+`docs/MOCKUP_SPEC_PROTOCOL.md` now say: spec, then the mockup built here
+from the locked look, then sign-off, then the rebuild. The Grid API
+screen was built before any mockup; the built screen and the clip are
+what Tanish signs off.
+
+**Also.** A Grid API section in `docs/USER_GUIDE.md`. The runbook names
+production, not Render. The mail draft to Srinivas carries the switch-on
+steps; ask_check clean. Not known: production's partner and insurer
+master (a code or spelling it lacks answers "not available").
 
 ### 2026-12-14 (s116) - GRID-API-1 built, tested on live leads, clip recorded
 
