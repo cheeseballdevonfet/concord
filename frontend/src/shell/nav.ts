@@ -78,6 +78,10 @@ export const NAV_GROUPS: NavGroup[] = [
       // internal role (read-only); every write is a per-ACTION gate the
       // server enforces (Operations / Admin; an Admin approves).
       { key: 'teamsplit', railLabel: 'Team Split', title: 'Team Split', group: 'Configure', route: '/team-split', built: true },
+      // VOLUME-GRIDS-1: each volume partner's month and the slab its grid is
+      // read at. Open to every internal role (read-only); setting a value is
+      // Finance / Admin and the server enforces it.
+      { key: 'volumeslabs', railLabel: 'Volume Slabs', title: 'Volume Slabs', group: 'Configure', route: '/volume-slabs', built: true },
       { key: 'config', railLabel: 'Config', title: 'Calculation Config', group: 'Configure', route: '/calc-config', built: true },
       { key: 'users', railLabel: 'Users', title: 'Users & Roles', group: 'Configure', route: '/users', built: true, roles: ['ADMIN'] },
       { key: 'audit', railLabel: 'Audit', title: 'Audit Log', group: 'Configure', route: '/audit', built: true, roles: ['ADMIN', 'FINANCE'] },

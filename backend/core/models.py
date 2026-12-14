@@ -232,6 +232,50 @@ class ReconConfigKey(models.TextChoices):
                      'Hold-aging SLA in days before a first escalation')
 
 
+class CommitmentSlab(models.TextChoices):
+    # VOLUME-GRIDS-1: the four columns of a commitment slab grid ("Partner
+    # Slab Grid" sheet: No / Rs 2L / Rs 5L / Rs 10L Net Premium Commitment).
+    # The SINGLE SOURCE of the slab tokens: the grid cells key on them
+    # (dimension `commitment_slab`), volume_slabs earns them, the resolver
+    # reads them. The rupee thresholds are NOT here - they are VolumeConfig
+    # data. Ordered lowest to highest; volume_slabs relies on the order.
+    NONE = 'SLAB_NONE', 'No commitment'
+    L2 = 'SLAB_2L', 'Rs 2 lakh'
+    L5 = 'SLAB_5L', 'Rs 5 lakh'
+    L10 = 'SLAB_10L', 'Rs 10 lakh'
+
+
+class VolumeConfigKey(models.TextChoices):
+    # VOLUME-GRIDS-1: what earns a commitment slab and the qualifying
+    # conditions that travel with the slab grids - versioned + audited DATA
+    # (CONFIG, NOT CODE), read by volume_slabs only. Kept OUT of the engine
+    # ConfigKey vocabulary: none of these is a rate. NO CODE DEFAULT on
+    # purpose: an unset key means the slab cannot be worked out, and a
+    # policy that needs it HOLDS (NO SILENT WRONG PAYOUT).
+    SLAB_2L_MIN = ('SLAB_2L_MIN',
+                   'Fresh net premium with one insurer in the month that '
+                   'earns the Rs 2 lakh slab (rupees)')
+    SLAB_5L_MIN = ('SLAB_5L_MIN',
+                   'Fresh net premium with one insurer in the month that '
+                   'earns the Rs 5 lakh slab (rupees)')
+    SLAB_10L_MIN = ('SLAB_10L_MIN',
+                    'Fresh net premium with one insurer in the month that '
+                    'earns the Rs 10 lakh slab (rupees)')
+    HEALTH_SHARE_MIN_PCT = ('HEALTH_SHARE_MIN_PCT',
+                            'Health as a share of the partner\'s book, '
+                            'at least (percent)')
+    MOTOR_SHARE_MIN_PCT = ('MOTOR_SHARE_MIN_PCT',
+                           'Motor as a share of the partner\'s book, '
+                           'at least (percent)')
+    POCKET_SHARE_MIN_PCT = ('POCKET_SHARE_MIN_PCT',
+                            'Pocket as a share of the partner\'s book, at '
+                            'least (percent; 0 = Pocket is left out of the '
+                            'checks)')
+    FRESH_MIX_MIN_PCT = ('FRESH_MIX_MIN_PCT',
+                         'Health fresh premium as a share of fresh + '
+                         'portability + renewal, at least (percent)')
+
+
 class IndianState(models.TextChoices):
     # GST state codes (the statutory list) - the SINGLE SOURCE for a place of
     # supply. Codes, not names, because a name arrives spelt a dozen ways in
@@ -2260,6 +2304,12 @@ class PartnerSlab(models.Model):
                   'grid cell is already the final rate. NULL = not yet '
                   'pinned in writing (OQ-10 slab direction).')
     is_active = models.BooleanField(default=True)
+    is_volume = models.BooleanField(
+        default=False,
+        help_text='VOLUME-GRIDS-1: this slab reads a commitment slab '
+                  'grid - the rate depends on the partner\'s month '
+                  '(volume_slabs). False for every slab that existed '
+                  'before the volume grids.')
     ordering = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -4284,3 +4334,31 @@ class SplitLine(models.Model):
 
     class Meta:
         ordering = ['split_id', 'kind', 'level', 'pk']
+
+
+class VolumeConfig(models.Model):
+    """VOLUME-GRIDS-1: one versioned, audited volume-grid threshold (a slab's
+    rupee floor, a book-mix share, the fresh mix). Mirrors ReconConfig's
+    effective-dated, append-only shape. Read ONLY by core.volume_slabs.
+
+    Unlike ReconConfig there is NO code default: these decide which rate a
+    volume partner is paid, so an unset key leaves the slab unknown and the
+    policy HOLDS. The values come from the client's slab books and are set
+    by Finance / Admin on the Volume Slabs screen, never seeded by code."""
+    key = models.CharField(max_length=40, choices=VolumeConfigKey.choices)
+    value = models.DecimalField(max_digits=14, decimal_places=4)
+    effective_month = models.DateField(
+        help_text='First day of the month this value takes effect.')
+    is_archived = models.BooleanField(default=False)
+    note = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['key', '-effective_month', '-id']
+
+    def save(self, *args, **kwargs):
+        require_first_of_month(self.effective_month, 'VolumeConfig')
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return '%s=%s @%s' % (self.key, self.value, self.effective_month)

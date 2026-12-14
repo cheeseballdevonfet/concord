@@ -4276,6 +4276,13 @@ their recalibration into the same commit.>
   insurer per month, from November 2026, one grid for BIMafirst and PAY
   MAASTER FINTECH, Concord checks the conditions except the claims
   ratio, no Pocket. Second round (G8, G9, G10, G12) drafted, not sent.
+  BUILT 2026-12-14 on synthetic data (D-98): the slab per insurer per
+  month, the conditions, dated settings, pricing through a grid
+  dimension, the Volume Slabs screen, the two slab sheets declared and
+  proven. NOT loaded, no partner on a volume grid, migration 0055 not
+  applied locally. Held: a missed share, a mix that reads two ways,
+  Pocket (third round, three asks, drafted, not sent); the book load
+  waits on G6, G8, G9; the BimaFirst grid on G10, G11.
 - FINPICK-GST-1 (P1, opened 2026-10-30, D-90): FINPICK moves from GST
   registered to Non-GST. NOT APPLIED. CHECKED on hosted 2026-10-30
   (Tanish's go, read-only): no slab, 0 policies, 0 records, 0 payouts, 0
@@ -4755,6 +4762,37 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-14 (s116) - VOLUME-GRIDS-1 built on synthetic data
+
+Tanish: "Yes, build it". Built on her five answers (D-97); our choices
+are D-98. Nothing loaded, nothing sent, no real data read or written.
+
+- `volume_slabs`: a volume partner's slab per insurer per month, worked
+  out live from the month's uploads against dated `VolumeConfig`
+  settings; health share, motor share and the health fresh mix checked.
+  Unknown is a HOLD with the reason, never a rate.
+- `rate_resolver`: a cell keyed on `commitment_slab` reads that slab.
+  Engine region untouched (freeze_region PASS). Dossier entry written;
+  fix_proof 9 checks 0 failed.
+- Volume Slabs screen and API; Finance and Admin set the settings,
+  audited (`volume_config_created`). Walked in the browser on a
+  synthetic DB: Finance and Viewer, both themes.
+- `grid_slab_specs`: both "Partner Slab Grid" sheets parse cell by cell
+  (health fresh at 10 lakh and above 52 cells, motor 120), md5 and
+  anchors pinned; a synthetic slab sheet goes load -> activate -> price.
+  Not offered for loading.
+- Migration 0055 (VolumeConfig, PartnerSlab.is_volume): written, NOT
+  applied to the local DB.
+- Build plan corrected: the motor slab sheet does name Bajaj, IndusInd,
+  Zuno and Universal Sompo in Cat A; only its Read Me list does not.
+- Third round to Pooja drafted, three asks, `ask_check` stamped, not
+  sent: `correspondence/2026-12-14-whatsapp-pooja-volume-grids-round3-DRAFT.md`.
+
+Open: G6 (Rashi), rounds 2 and 3 unsent, then the real acts (finish the
+book shapes, load November, put partners on the volume grid, set the
+settings). Gates: 3535 backend tests, 547 frontend tests, tsc and eslint
+clean.
 
 ### 2026-12-14 (s116) - Pooja answers the five volume-grid asks
 

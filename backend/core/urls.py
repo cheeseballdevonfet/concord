@@ -1,6 +1,6 @@
 from django.urls import path
 
-from core import hier_views, quote_views, views
+from core import hier_views, quote_views, views, volume_views
 
 urlpatterns = [
     path('health/', views.HealthView.as_view(), name='health'),
@@ -343,6 +343,12 @@ urlpatterns = [
     # commission down it. Staff routes name the partner; the portal routes
     # use the login's own partner; the member routes use the login's own
     # member. Nothing here prices or pays: it reads stored records.
+    # VOLUME-GRIDS-1: each volume partner's month and the slab it earns.
+    path('volume-slabs/', volume_views.VolumeSlabsView.as_view(),
+         name='volume-slabs'),
+    path('volume-slabs/settings/',
+         volume_views.VolumeSettingAppendView.as_view(),
+         name='volume-slabs-settings'),
     path('hierarchy/', hier_views.HierarchyIndexView.as_view(),
          name='hier-index'),
     path('hierarchy/team-template/',

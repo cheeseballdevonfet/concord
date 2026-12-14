@@ -231,6 +231,27 @@ full; this is the working for what the partner pays its team.
   signs in on the same page and sees only their own lines and the lines
   of the people under them.
 
+## Volume Slabs
+Volume Slabs, in the left rail under CONFIG. For partners on a volume
+grid: the more fresh business with an insurer in the month, the higher
+the rate that insurer's fresh policies get.
+- Pick the month. The slab comes from that month's uploaded policies, so
+  it moves when a file is added or withdrawn.
+- Settings (Finance and Admin): the three slab floors and the conditions
+  (health share, motor share, Pocket share, health fresh mix). Set a
+  value with the month it starts from; earlier months keep theirs. Until
+  all seven are set, no slab is worked out and the fresh health and motor
+  policies of volume partners are held. Pocket share 0 leaves Pocket out.
+- Each partner shows its conditions, then one line per insurer: fresh
+  premium, other premium, the slab earned and the slab the grid is read
+  at. Only fresh premium counts, and each insurer is counted alone.
+- Held always says why: a setting not set, a share not met, the fresh mix
+  reading two ways, or a policy whose plan type is not settled as fresh.
+  The calculation holds the same policies for the same reason.
+- Fresh mix not met: health is read at No commitment, as the grid says.
+- Renewal and portability do not move with the slab.
+- Show every partner lists the others too, for reference only.
+
 ## Partners
 The partner master: type (which slab, 70% or 85%), GST status, TDS basis,
 aliases and the payability switch. Corrections are audited; figures

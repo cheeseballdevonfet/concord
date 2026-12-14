@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 export type NavIconName =
   | 'dashboard' | 'closure' | 'payout' | 'reconcile' | 'approvals'
   | 'reports' | 'invoices' | 'holds' | 'ledger' | 'adjust' | 'alerts'
-  | 'grids' | 'loads' | 'mismaps' | 'vendors' | 'gridapi' | 'partners' | 'teamsplit'
+  | 'grids' | 'loads' | 'mismaps' | 'vendors' | 'gridapi' | 'partners' | 'teamsplit' | 'volumeslabs'
   | 'config' | 'users'
   | 'audit';
 
@@ -124,6 +124,12 @@ const NAV_PATHS: Record<NavIconName, ReactNode> = {
   ),
   users: (
     <path d="M8.5 2.5 13 4.3v3.7c0 3.2-2 5.4-4.5 6.3C6 13.4 4 11.2 4 8V4.3z" />
+  ),
+  volumeslabs: (
+    <>
+      <path d="M2.5 14h12" />
+      <path d="M3.5 14v-3h2.4v3M7.3 14V8h2.4v6M11.1 14V4.5h2.4V14" />
+    </>
   ),
   teamsplit: (
     <>

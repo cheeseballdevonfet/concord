@@ -21,7 +21,7 @@ const BROADENED: AuditAction[] = [
   'payout_batch_withdrawn',
   'recon_run_reconciled', 'recon_hold_released',
   'mis_mapping_created', 'mis_mapping_changed', 'recon_config_created',
-  'document_config_created',
+  'document_config_created', 'volume_config_created',
   'rate_grid_uploaded', 'payout_batch_generated', 'payout_batch_staged',
   'partner_alias_added', 'partner_alias_removed',
   'PARTNER_SLAB_ASSIGNED', 'PARTNER_SLAB_SEEDED', 'MOTOR_BASIS_RULE_LOADED',

@@ -46,7 +46,8 @@ from decimal import Decimal, InvalidOperation
 from typing import Optional
 
 from core import (engine, health_age_band, models, motor_vehicle_rows,
-                  normalize, partner_slabs)
+                  normalize, partner_slabs,
+                  volume_slabs)
 
 # Resolution outcome statuses. HOLD deliberately reuses the commission
 # vocabulary (single source); RESOLVED is resolver-local - it asserts a
@@ -184,6 +185,16 @@ def _raw_input(policy, name):
         # engine's basis lookup uses). Unmapped or ambiguous -> ABSENT;
         # _derive_dimension surfaces the derivation's own reason.
         present, token, _why = motor_vehicle_rows.derive_vehicle_row(policy)
+        if not present:
+            return False, None
+        return True, token
+    if name == volume_slabs.DIMENSION:
+        # Derived (VOLUME-GRIDS-1, D-97): the commitment slab the partner's
+        # MONTH earns with this policy's insurer, after the grid's own
+        # conditions - volume_slabs measures it, nothing here does. Unknown
+        # for any reason -> ABSENT, so every cell keyed on the slab is
+        # blocked and the policy HOLDs; never read at a guessed slab.
+        present, token, _why, _meta = volume_slabs.slab_for_policy(policy)
         if not present:
             return False, None
         return True, token
@@ -456,11 +467,36 @@ def _vehicle_row_token(policy):
                              policy.insurer or '(no insurer)')
 
 
+def _derive_commitment_slab(policy, dim):
+    """The commitment_slab dimension (VOLUME-GRIDS-1). volume_slabs names
+    the slab and says why; the provenance carries what it measured (the
+    month, the insurer, the fresh premium, the slab earned and the slab the
+    grid is read at) so the record explains its own rate."""
+    present, token, why, meta = volume_slabs.slab_for_policy(policy)
+    provenance = dict(meta or {}, source=dim.source_ref,
+                      weight=dim.specificity_weight)
+    if not present:
+        return _DimDerivation(
+            dim=dim, reason='commitment slab not known: %s' % why,
+            provenance=provenance)
+    vocab = dim.token_vocabulary or []
+    if vocab and token not in vocab:
+        return _DimDerivation(dim=dim, reason=(
+            '%s value %r is not in the recognised vocabulary %s'
+            % (dim.name, token, vocab)), provenance=provenance)
+    if why:
+        provenance['note'] = why
+    return _DimDerivation(dim=dim, tokens=(token,), provenance=provenance)
+
+
 def _derive_dimension(policy, dim, as_of):
     """Build one _DimDerivation. Ambiguity/absence both come back as
     underivable-with-reason; the CALLER escalates (required dim -> HOLD
     outright; otherwise only cells keying on it are blocked)."""
     kind = dim.match_kind
+    if (kind == models.DimensionMatchKind.EXACT
+            and dim.source_ref == volume_slabs.DIMENSION):
+        return _derive_commitment_slab(policy, dim)
     if kind == models.DimensionMatchKind.EXACT:
         present, value = _raw_input(policy, dim.source_ref)
         if not present:

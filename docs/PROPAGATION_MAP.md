@@ -922,3 +922,30 @@
     - the team Excel: hier_team.HEADER_ALIASES (what an upload reads) +
       TEMPLATE_HEADERS (what the template and the team download write).
       Keep them in step; tests_hier reads the template back.
+- VOLUME-GRIDS-1 volume slabs (2026-12-14, D-98):
+    - models.CommitmentSlab (SLAB_NONE / SLAB_2L / SLAB_5L / SLAB_10L) ->
+      volume_slabs.SLAB_ORDER + SLAB_FLOORS (the floor setting each slab
+      reads) -> the `commitment_slab` rate dimension's vocabulary
+      (grid_slab_specs.COMMITMENT_SLAB_DIMENSION) -> every slab column of
+      a slab book -> rate_resolver._derive_commitment_slab -> month_view
+      `slabs` + each line's earned / paid label -> the Volume Slabs
+      screen (it prints the server's label; it declares no slab list).
+    - models.VolumeConfigKey (seven keys) -> VolumeConfig.key ->
+      volume_slabs.KEY_NAMES (the plain name; a test refuses a key with
+      none) + SLAB_FLOORS + the condition checks -> config_at (an unset
+      key holds) -> settings_view -> the screen's settings table and Set
+      dialog. A new key needs a name, a reader in volume_slabs and a test.
+    - who may set a value: volume_slabs.VOLUME_CONFIG_EDIT_ROLES (Finance,
+      Admin) -> can_edit_volume_config -> VolumeSettingAppendView ->
+      users.py matrix row volume_config_edit -> the payload's `can_edit`
+      -> the Set / Change links. The screen declares no role list.
+    - audit action `volume_config_created`
+      (volume_slabs.VOLUME_CONFIG_AUDIT_ACTION) -> api/types.ts
+      AuditAction -> screens/audit/auditActionMeta.ts.
+    - the dimension name `commitment_slab`: volume_slabs.DIMENSION ->
+      rate_resolver._raw_input + _derive_dimension -> a slab book's
+      dimension source_ref. One string, read in three places.
+    - PartnerSlab.is_volume -> volume_slabs.slab_for_policy (only such a
+      partner reads the month) -> month_view `on_volume_grid`.
+    - the screen: shell/nav.ts `volumeslabs` -> shell/icons.tsx ->
+      App.tsx route /volume-slabs -> screens/volume-slabs/.

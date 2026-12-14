@@ -886,6 +886,11 @@ Divergences between the handoff and what the proposal/engine actually define.
 
 ## What backs each screen today
 
+**Volume Slabs** (VOLUME-GRIDS-1, 2026-12-14) -> `GET /api/volume-slabs/?month=YYYY-MM[&all=1]` and `POST /api/volume-slabs/settings/`
+(Finance, Admin). One screen (`screens/volume-slabs/`): settings, then each volume partner's
+conditions and insurer lines. Labels, reasons and `can_edit` come from the server.
+Spec: `docs/mockup-specs/VOLUME-GRIDS-1-volume-slabs.md`.
+
 **Team Split** (HIER-1, 2026-12-14) -> `/api/hierarchy/*` (staff),
 `/api/portal/team/*` (the partner's "My team" tab), `/api/member/*` (a
 member's `/me` and `/me/team`). One workspace (`screens/team-split/`)

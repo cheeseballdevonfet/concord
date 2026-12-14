@@ -150,6 +150,10 @@ const KNOWN: Record<AuditAction, AuditActionMeta> = {
     label: 'Recon threshold set', fg: 'var(--ink)', bg: 'var(--chip)',
     glyph: G.plus,
   },
+  volume_config_created: {
+    label: 'Volume setting set', fg: 'var(--ink)', bg: 'var(--chip)',
+    glyph: G.plus,
+  },
   document_config_created: {
     label: 'Document detail set', fg: 'var(--ink)', bg: 'var(--chip)',
     glyph: G.plus,

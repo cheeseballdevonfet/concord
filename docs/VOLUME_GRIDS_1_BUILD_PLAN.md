@@ -1,10 +1,53 @@
 # VOLUME-GRIDS-1 - volume-based and partner-specific grids: build plan
 
-Date: 2026-12-14. Nothing is built and nothing from these books is loaded.
+Date: 2026-12-14. **BUILT the same day on synthetic data (D-98); nothing from these books is loaded.** See "What is built" and "What is held".
 Source: Pooja's mail (`correspondence/2026-12-10-pooja-mail-volume-grids-RAW.md`)
 and the five workbooks in `client_data/grids_OND_2026-12-10/` (opened,
 md5 taken, parsed). No timelines or cost here. The books are reviewed:
 see "Review findings".
+
+## What is built (2026-12-14, D-98)
+
+- **The slab, per partner per insurer per month** (`volume_slabs`): fresh
+  net premium from the month's uploads against the slab floors. Worked
+  out live, never stored. Each insurer alone.
+- **The conditions**: health share, motor share, health fresh mix. Not the
+  claims ratio (D-97). Pocket can only be left out.
+- **Settings** (`VolumeConfig`): three floors and four percents, dated,
+  set by Finance or Admin on the screen, audited. No default in code.
+- **Pricing**: the slab is a grid dimension (`commitment_slab`). The
+  resolver asks `volume_slabs` for the policy's slab; the loader and the
+  frozen engine are unchanged. Renewal and portability price whatever the
+  slab is.
+- **The screen**: Volume Slabs (rail, CONFIG). The settings, then each
+  volume partner's conditions and insurer lines, with the reason for
+  every hold.
+- **The two slab sheets as data** (`grid_slab_specs`): every slab cell of
+  both "Partner Slab Grid" sheets parses, md5 and anchors pinned. Health
+  fresh at 10 lakh and above 52 cells; motor 120 cells. Proven on a
+  synthetic sheet end to end: load, activate, price at the shown rate.
+
+## What is held
+
+Anything unanswered holds the policy with the reason; nothing is guessed.
+
+| Held | Until |
+|------|-------|
+| Every volume partner's fresh health and motor policy | the seven settings are set (Pocket share 0 = leave Pocket out) |
+| A partner under the health or motor share | she says what is paid then (round 3, ask 2) |
+| A health line whose two mix readings disagree | she says which reading (round 3, ask 3) |
+| A line with a policy not settled as fresh, when it could change the slab | the plan type is corrected |
+| Loading the slab books | G6 Rashi's approval, G8, G9 |
+| The BimaFirst / Pay Maaster grid | G10, G11 |
+
+Not built: the health below-10-lakh columns (G9), the volume book's
+renewal and portability rows (G8), who is in the HDFC, deductible and
+SBI / New India / United rows, the motor category lists, the BimaFirst
+grid. The volume grid type itself (a `PartnerSlab` with `is_volume` on)
+is made with the first load; no partner is on one.
+
+Round 3, three asks, drafted, not sent:
+`correspondence/2026-12-14-whatsapp-pooja-volume-grids-round3-DRAFT.md`.
 
 ## What she asked
 
@@ -116,8 +159,9 @@ the pinned July 85% book:
 No Commitment column is the 85% rate as displayed (18.214 shows 18).
 Below 10 lakh it is not: the slab book gives 0.8 x the fresh rate
 (Manipal 23.2%), the 85% book gives 26.7% (G9). The motor slab book's
-Cat A list does not name Bajaj, IndusInd, Zuno or Universal Sompo; the
-85% book's does.
+"Partner Slab Grid" sheet names Bajaj, IndusInd, Zuno and Universal
+Sompo in Cat A, as the 85% book does; only its Read Me list leaves
+them out (corrected 2026-12-14 on a second reading of cell C4).
 
 **BimaFirst / Paymaster book.** Not the 85% shape: one rate per insurer
 per line (two-wheeler TP, OD and comprehensive; car comprehensive; car
@@ -146,6 +190,7 @@ TP; school bus; three-wheeler TP; health for four insurers), 0.00% format.
 
 G1 to G5 answered 2026-12-14 (D-97,
 `correspondence/2026-12-14-pooja-whatsapp-volume-grids-answers-RAW.md`).
-Send the second round (G8, G9, G10, G12). G6 (Rashi's approval) is still
-open. The build is seam (a): a sign-off and proof against the books
-before any rate moves.
+Send the second round (G8, G9, G10, G12) and the third (the
+conditions). G6 (Rashi's approval) is still open. Then: finish the
+book shapes, load and activate November for the volume grid type, put
+the partners on it, set the seven settings. Each is a real-data act.

@@ -6204,3 +6204,68 @@ on the audit row.
 
 RED PROOF: reverting batch_retire.py alone fails the calculated-upload
 tests (the old rule refuses); verified by scripts/fix_proof.py.
+
+## 2026-12-14 (s116) - VOLUME-GRIDS-1: a grid cell can be keyed on the partner's commitment slab
+
+FILES: backend/core/rate_resolver.py, backend/core/volume_slabs.py, backend/core/volume_views.py, backend/core/grid_slab_specs.py, backend/core/models.py, backend/core/urls.py, backend/core/users.py, backend/core/tests_volume_slabs.py, backend/core/tests_volume_api.py, backend/core/tests_grid_slab_specs.py
+
+TOUCHED: rate_resolver._raw_input and _derive_dimension (a dimension whose
+source is `commitment_slab` asks volume_slabs for the policy's slab; a new
+_derive_commitment_slab carries the reason and what was measured); the
+engine's frozen region is untouched (freeze_region PASS). New:
+volume_slabs (the slab and the conditions), VolumeConfig and
+PartnerSlab.is_volume (migration 0055), the Volume Slabs API and screen,
+grid_slab_specs. Pooja, 2026-12-14 (D-97): the slab is the partner's fresh
+net premium with each insurer in the month. Our choices: D-98.
+
+1. THE GENERAL RULE. A grid cell keyed on a commitment slab is read only
+when the partner's slab with that insurer for that month is known from
+the month's own uploads and the dated settings; when it is not known, a
+cell that needs it is not read.
+
+2. ADJACENT INPUTS, measured by the tests (tests_volume_slabs,
+tests_grid_slab_specs): fresh at a floor earns that slab, one paisa under
+does not; each insurer alone (two insurers in one grid row get their own
+slabs); spelling noise in the insurer name is one insurer; portability,
+renewal and code change do not count; a cancelled policy and another
+month's upload do not count; an unsure plan type that could change the
+slab leaves it unknown, one that could not changes nothing; an unset
+setting, a setting dated later, floors that do not rise: unknown; exactly
+the share asked is met; a missed health or motor share: unknown; a Pocket
+share above 0: unknown; mix missed both ways: No commitment; mix reading
+two ways: unknown; a line that earned No commitment is read there
+whatever the mix; a renewal on a volume grid prices with the slab
+unknown; a partner on a plain slab never reads the month; a policy with
+no upload has no month: unknown; a slab token outside the vocabulary:
+hold. Unknown is a HOLD on the fresh policy in every case.
+
+3. THE SAME VALUE ELSEWHERE. One body: the resolver and the Volume Slabs
+screen both read volume_slabs (slab_for_policy and month_view build on
+the same _build). The slab tokens are models.CommitmentSlab everywhere:
+the dimension vocabulary, the book columns, the resolver, the screen
+labels (pinned by test_slab_tokens_are_the_single_source). The dimension
+name is volume_slabs.DIMENSION in the resolver and in the book specs.
+Fresh is normalize's canonical FRESH, the same reading the business-type
+dimension uses.
+
+4. SURVIVES REGENERATION. Nothing is stored: the slab is worked out at
+every read, so a withdrawn or replaced upload, a cancellation or a new
+setting changes it at once and the next calculation prices with it. A
+new month reads the latest setting on or before it. A new month's grid
+load carries the dimension with the book. A record already calculated
+keeps the slab it was priced at on its provenance until it is
+recalculated, as every other input does.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? It holds, with one named
+exception. Every unknown (settings, share, mix disagreement, unsure
+policy, no month) is an underivable dimension, so the cell is blocked and
+the policy holds with the reason. The exception: a slab worked out too
+high or too low would pay a real cell. It is bounded by what the screen
+shows before the run (fresh premium, the floor, the slab, per insurer),
+by the provenance on every record (what was measured and the slab read),
+and by the fact that nothing is loaded: no partner is on a volume grid
+and no slab cell is active until the books are approved and loaded.
+
+RED PROOF: reverting rate_resolver.py alone fails ResolverTests (the slab
+cell is never matched) and SlabSheetThroughTheLoaderTests; verified by
+scripts/fix_proof.py.

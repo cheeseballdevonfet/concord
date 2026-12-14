@@ -1070,6 +1070,7 @@ export type AuditAction =
   | 'recon_run_reconciled' | 'recon_hold_released'
   | 'mis_mapping_created' | 'mis_mapping_changed'
   | 'recon_config_created' | 'document_config_created'
+  | 'volume_config_created'
   | 'rate_grid_uploaded'
   | 'payout_batch_generated' | 'payout_batch_staged'
   | 'payout_batch_withdrawn'

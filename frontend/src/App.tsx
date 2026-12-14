@@ -33,6 +33,7 @@ import { PortalTeam } from './screens/portal/PortalTeam';
 import { MemberShell } from './screens/member/MemberShell';
 import { MemberStatement } from './screens/member/MemberStatement';
 import { TeamSplit } from './screens/team-split/TeamSplit';
+import { VolumeSlabs } from './screens/volume-slabs/VolumeSlabs';
 import { NAV_ITEMS } from './shell/nav';
 
 // How long each brand moment holds before fading (ms). The boot hold waits out
@@ -111,6 +112,7 @@ export function App() {
           <Route path="/vendor-sync" element={<VendorSync />} />
           <Route path="/grid-api" element={<GridApi />} />
           <Route path="/team-split" element={<TeamSplit />} />
+          <Route path="/volume-slabs" element={<VolumeSlabs />} />
           <Route path="/partners" element={<Partners />} />
           <Route path="/calc-config" element={<CalcConfig />} />
           <Route path="/payout" element={<MasterPayout />} />

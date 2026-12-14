@@ -36,6 +36,7 @@ from django.db import transaction
 
 from core import batch_retire
 from core import hier_split, hier_team
+from core import volume_slabs
 from core import hold_confirm
 from core import hold_release
 from core import (approvals, audit, calc_runs, config_service,
@@ -198,6 +199,13 @@ def _capabilities():
         'applies (recon_config.RECON_CONFIG_EDIT_ROLES; append-only, audited; '
         'never recomputes a payout).',
         (lambda role: role in recon_config.RECON_CONFIG_EDIT_ROLES)))
+    caps.append((
+        'Volume Slabs', 'volume_config_edit',
+        'Set a volume slab setting',
+        'Set a slab floor or a qualifying share the commitment slab grids '
+        'are read with (volume_slabs.VOLUME_CONFIG_EDIT_ROLES; append-only, '
+        'audited).',
+        (lambda role: role in volume_slabs.VOLUME_CONFIG_EDIT_ROLES)))
     caps.append((
         'Calculation Config', 'document_config_edit',
         'Append a document-config version',

@@ -48,6 +48,9 @@ AuditLog is written at EVERY production mutation site, so this read surfaces:
     RECOVERY_APPLIED (R2: netted into a generated payout batch by
     invoices.generate_batch - the batch, the figures, the cycles carried) /
     RECOVERY_UNAPPLIED (R2: re-opened because that batch was re-generated)
+  - Volume slabs (VOLUME-GRIDS-1 / D-98, s116; volume_slabs.append_config
+    is the only writer): volume_config_created (one dated setting -
+    the key, the value, the month it starts from, the note)
   - Partner adjustments (ADJ-1 / D-39, s109 follow-on 4; core.adjustments
     is the only writer, every row a before/after snapshot of the entry):
     adjustment_created / adjustment_updated (a DRAFT edit re-derives the
