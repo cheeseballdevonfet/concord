@@ -4876,6 +4876,12 @@ Now refused at the DRAFT step for the three volume layouts
 the volume files bring the same list and bands, entry for entry.
 (3) The volume grid type lists after the standard ones. (4) A dialog
 names a several-file load as "these 2 files".
+(5) BimaFirst / Pay Maaster grid: file re-read (one sheet, nothing
+hidden). Not built: it waits on six points - the outcome of a missed
+Rs 2 lakh minimum, what a segment is, a policy off the grid, vehicle
+age and fuel type on the policy file, "General Central", Niva Bupa
+3.0 / 2.0. Drafted, ask_check stamped, not sent
+(`correspondence/2026-12-15-whatsapp-pooja-bimafirst-grid-asks-DRAFT.md`).
 
 ### 2026-12-15 (s116) - Insurer names mapped to the volume grid's rows
 
