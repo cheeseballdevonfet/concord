@@ -230,8 +230,10 @@ full; this is the working for what the partner pays its team.
   password. The password shows once: copy it and hand it over. New
   password replaces a lost one. A member cannot change it themselves.
 - Changes: who changed what, and when.
-- The seller code comes from the policy file. Map its column to "Seller
-  code" once, in the upload layout on Business Closure.
+- The seller code comes from the policy file. Map its column to the
+  `seller_code` field once, in the upload layout on Business Closure. A
+  file whose column is not mapped holds every split with "No seller code
+  on the policy"; map it, upload the file again, run the split again.
 - A partner sees its own team under "My team" in the portal. A member
   signs in on the same page and sees only their own lines and the lines
   of the people under them.

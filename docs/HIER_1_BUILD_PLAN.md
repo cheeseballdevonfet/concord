@@ -8,6 +8,19 @@ the team Excel, the policy-file column that carries the seller code, how
 the 70% divides, and finance's hand-worked sheet (slice 4's proof and
 slice 7). The text below is the plan as written 2026-12-09.**
 
+**2026-12-15:** in the client's repository since be7628a (their MySQL
+tests green); production takes it when Srinivas pulls and migrates. The
+file-to-split path is proven end to end (`tests_hier_e2e`): a team list
+uploaded as Excel, a policy file whose own column carries the seller
+code, the layout that maps it, stage and consolidate, the split run,
+amounts checked by hand. The seller column needs NO code change: Ops
+maps it to `seller_code` in the upload layout. How the 70% divides is
+answered (D-99, D-100: set per partner, same share per level for now;
+an empty level goes to the partner). Still from the client: the team
+Excel, the column's name, the hand-worked sheet. A blank team list
+template to forward: `client_data/xlnc_team_split/XLNC team list
+template.xlsx`.
+
 Date: 2026-12-09. Source: BRD v1.0
 (`correspondence/2026-11-19-brd-hierarchical-v1-RECEIVED.md`), Pooja's
 answers (D-92), and the earlier feasibility check

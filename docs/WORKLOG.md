@@ -4841,6 +4841,25 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-12-15 (s116) - HIER-1: the file-to-split path proven end to end
+
+Tanish: "i need it flawlessly working quick". Checked what was not yet
+proven. `tests_hier` + `tests_hier_api` (97) green. The one untested
+path was the seller code's own journey - every test set it on the
+policy by hand. New `tests_hier_e2e` (3): a team Excel with numeric
+codes, a policy file with its own seller column, a layout mapping it to
+`seller_code`, stage + consolidate, the split run; amounts by hand; an
+unmapped column holds with the reason and nothing is guessed. Passed
+first run, no source change needed. User guide corrected: the layout
+field is `seller_code`, not "Seller code". A blank team list template
+written to `client_data/xlnc_team_split/` for Tanish to forward.
+A read of the local database for the policy file's column names was
+refused by the app (real data); not done, not worked around.
+Stands between HIER-1 and live use, none of it ours: Srinivas pulls
+be7628a and migrates; the XLNC team Excel; the seller column in the
+policy file; the rule entered and approved by an Admin; finance's
+worked sheet against Concord's figures (seam a).
+
 ### 2026-12-15 (s116) - Volume health grid declared as shown; one grid from two files
 
 On Tanish's "do it if anything pending". The volume books re-read with
