@@ -86,8 +86,8 @@ any payout generate on real data each still need a fresh per-act sign-off.
   silently, then report once.
   **A FILENAME IS NOT CONTENTS, AND A TRACKER ROW IS NOT EVIDENCE.** Before
   saying any artifact is missing / stale / new / wrong: OPEN IT - md5 it,
-  list its sheets and headers, diff it against what is on disk and against
-  what is loaded. Scars: FAILURE_MODES WR-3, WR-4.
+  list its sheets, headers and HIDDEN rows / columns, diff it against what
+  is on disk and against what is loaded. Scars: FAILURE_MODES WR-3, WR-4.
 - Evidence over memory: verify against real files/outputs AFTER the last
   edit and paste the output. Subagent output is a CLAIM until re-verified;
   every delegation prompt restates the seams (subagents do not see this

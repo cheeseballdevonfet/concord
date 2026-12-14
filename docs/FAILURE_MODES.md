@@ -513,6 +513,13 @@ Written s96 after telling Tanish two client files were missing off the
 answer-log summary plus the filenames; opening them showed the grid was
 already in hand AND already blessed, and only one file was actually
 missing. It would have sent a wrong ask to the client.
+AGAIN s116 (2026-12-14): a review of the volume grid books read cells
+on HIDDEN rows and columns as live, and two asks went to the client on
+them (an insurer "in two rows"; a fresh rate in a column the sheet
+does not show). Drawing the sheet as Excel shows it found neither.
+Before saying what a client sheet says: list its hidden rows, hidden
+columns and zero-width columns, and read it without them. CONVENTION;
+the grid loader reads hidden rows and columns like any other.
 
 ### WR-5: The large-file edit rule
 IN FORCE since s22. `backend/core/models.py` and

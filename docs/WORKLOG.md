@@ -1304,6 +1304,19 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   (`correspondence/2026-12-14-whatsapp-pooja-volume-grids-round3-DRAFT.md`).
   NOW-AWAITING: her detailed responses (the four second-round grid asks,
   the worked sheet); Rashi's approval of the grids.
+- 2026-12-14 13:24 to 13:29 - RECEIVED (WhatsApp, second screenshot,
+  same file): the worked sheet goes in the same mail chain; "for now
+  give same commission keep this flexible"; an empty level's share goes
+  to the partner; grouped insurers "separatly"; a screenshot asked for
+  the Tata AIG / Niva Bupa rows and for 23.2% against 27%. D-100, six
+  index rows. The BimaFirst Age column is not answered.
+  DRAFTED, not sent: the mail to Srinivas now carries the worked sheet
+  (three asks); a reply to her with two pictures
+  (`correspondence/2026-12-14-whatsapp-pooja-volume-grids-round2-reply-DRAFT.md`,
+  pictures in `client_data/volume_grid_screens/`); the third round is
+  unchanged.
+  NOW-AWAITING: her OK on the two readings; the Age column; Srinivas;
+  Rashi's approval.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -4259,7 +4272,8 @@ their recalibration into the same commit.>
   `correspondence/2026-12-14-whatsapp-xlnc-split-asks-SENT.md`.
   Her reply 1:23 pm (D-99): team list and seller code column from
   Srinivas by mail (drafted, not sent); the level split is flexible,
-  as built; the worked sheet not answered.]
+  as built. D-100: the worked sheet goes in the same mail; the same
+  share at each level for now; an empty level's share to the partner.]
 - GRID-API-1 (P2, opened 2026-12-08): Pooja asks for the Grid API for live
   commission on the Beyond platform's Online Retail Journey
   (`correspondence/2026-12-03-pooja-mail-grid-api-RAW.md`). Concord has
@@ -4296,7 +4310,9 @@ their recalibration into the same commit.>
   insurer per month, from November 2026, one grid for BIMafirst and PAY
   MAASTER FINTECH, Concord checks the conditions except the claims
   ratio, no Pocket. Second round (G8, G9, G10, G12) SENT 2026-12-14
-  11:05 am, not answered yet.
+  11:05 am. D-100: G12 separately, as built. G8 and G9 rested on
+  hidden rows and columns (our misreading); a confirm with two pictures
+  is drafted, not sent. G10 not answered.
   BUILT 2026-12-14 on synthetic data (D-98): the slab per insurer per
   month, the conditions, dated settings, pricing through a grid
   dimension, the Volume Slabs screen, the two slab sheets declared and
@@ -4783,6 +4799,28 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-14 (s116) - Her further replies; two grid asks rested on hidden cells
+
+Second screenshot transcribed into the same RAW file; D-100, six index
+rows. Push checked again: origin/main equals local.
+
+- XLNC: worked sheet in the same mail chain; same share at each level
+  for now, flexible; an empty level's share to the partner. Mail draft to
+  Srinivas now has three asks.
+- Grids: grouped insurers separately, as built (G12 closed).
+- She asked for screenshots on points 2 and 3. Drawing the sheets as
+  Excel shows them found both points rested on HIDDEN rows and columns
+  (Health_Regular rows 8, 10, 13; Fresh columns C and G). Our misreading
+  in the 2026-12-14 review; the build plan, FAILURE_MODES WR-4 and the
+  CLAUDE.md rule line are corrected. The 23.2% is the 85% slab grid, not
+  the 70% grid (22.0%).
+- Reply drafted with two pictures (`client_data/volume_grid_screens/`),
+  `ask_check` stamped, not sent. Third round unchanged.
+- Not done: the grid loader does not flag rates on hidden rows or
+  columns.
+
+No source changed.
 
 ### 2026-12-14 (s116) - Pooja's reply on the XLNC asks; push confirmed
 

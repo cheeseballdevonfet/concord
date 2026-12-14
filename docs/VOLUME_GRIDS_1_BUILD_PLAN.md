@@ -105,22 +105,25 @@ business of Rs 2 lakh per segment, per insurer, per month.
 
 | # | Gate | Owner |
 |---|------|-------|
-| G1 | ANSWERED 2026-12-14 (D-97): the partner's fresh net premium with each insurer in the month. Open: a slab row that names several insurers - each alone or together (G12) | Pooja |
+| G1 | ANSWERED 2026-12-14 (D-97): the partner's fresh net premium with each insurer in the month. A row that names several insurers: each alone (G12, D-100) | Pooja |
 | G2 | ANSWERED 2026-12-14 (D-97): November 2026 | Pooja |
 | G3 | ANSWERED 2026-12-14 (D-97): one grid for both; Master Pay is PAY MAASTER FINTECH (pAY) | Pooja |
 | G4 | ANSWERED 2026-12-14 (D-97): Concord checks the notes' conditions except the claims ratio | Pooja |
 | G5 | ANSWERED 2026-12-14 (D-97): no, Pocket is not paid through Concord for now | Pooja |
 | G6 | Rashi's approval, asked for in the mail | Rashi |
 | G7 | CLOSED 2026-12-14: every slab cell is formatted 0.0%, so D-08 pays the one-decimal value shown (0.206975 is 20.7%) | Ours |
-| G8 | Tata AIG and Niva Bupa each sit in two health rows with different renewal rates: which row | Pooja |
-| G9 | Health fresh below 10 lakh: the slab book (0.8 x the fresh rate) or the 85% book | Pooja |
+| G8 | CORRECTED 2026-12-14 (D-100): the second Tata AIG and Niva Bupa rows are HIDDEN rows. As the sheet shows, each sits in one row: Tata AIG renewal 12%, Niva Bupa 13% (10% below 10 lakh). Her confirm asked, with a picture | Pooja |
+| G9 | CORRECTED 2026-12-14 (D-100): the 27% sits in a Fresh column the 85% volume health sheet does not show. Fresh is the slab book (23.2%); it is not the 70% grid (22.0%). Her confirm asked, with a picture | Pooja |
 | G10 | BimaFirst grid: what the dates in its Age column mean. The basis half is CLOSED, ours: car comprehensive is paid on OD - the vehicle matrix wins over a grid note (D-03, her 2026-07-11 answer 1.3), so its note 2 does not move it | Pooja |
 | G11 | BimaFirst grid needs fuel type, seating and the health product variant on the policy | Ours, then Pooja |
-| G12 | A health slab row names several insurers ("Manipal Cigna, Iffco Tokio, Tata AIG, Raheja"): is the commitment met with each insurer alone or with the row together | Pooja |
+| G12 | A health slab row names several insurers ("Manipal Cigna, Iffco Tokio, Tata AIG, Raheja"): is the commitment met with each insurer alone or with the row together. ANSWERED 2026-12-14 (D-100): separately, as built | Pooja |
 
 G1 to G5 are back (D-97). G8, G9, G10 and G12 are the second round,
-sent 2026-12-14 11:05 am, not answered yet:
+sent 2026-12-14 11:05 am:
 `correspondence/2026-12-14-whatsapp-pooja-volume-grids-round2-SENT.md`.
+Her reply 1:28 pm (D-100): G12 separately; G8 and G9 a screenshot;
+G10 not answered. Reply with two pictures drafted, not sent:
+`correspondence/2026-12-14-whatsapp-pooja-volume-grids-round2-reply-DRAFT.md`.
 
 ## Seams
 
@@ -129,6 +132,17 @@ sent 2026-12-14 11:05 am, not answered yet:
 - **(c)** Loading the books and a rehearsal on real months each need a go.
 
 ## Review findings (2026-12-14; books opened and parsed, nothing loaded)
+
+**CORRECTION 2026-12-14.** This review read hidden rows and columns as
+live. In the 85% volume health sheet rows 8, 10 and 13 (Iffco Tokio,
+Tata AIG, Nivabupa) are hidden, Fresh column C is hidden and Fresh
+column G has zero width: it shows portability and renewal only. In the
+all-lines 85% volume book every sheet but Life_Grids is hidden. Read
+as shown, the two-row and the 27% findings below do not arise (G8,
+G9). The motor finding below comes from a hidden sheet and is not
+re-read. The loader reads hidden rows and columns like any other, so a
+book shape for the volume books must name only the rows the sheet
+shows.
 
 **Slab cells.** Every rate cell on both "Partner Slab Grid" sheets is
 formatted 0.0% (health 104 cells, motor 120). Each is a formula: a hidden
@@ -190,7 +204,7 @@ TP; school bus; three-wheeler TP; health for four insurers), 0.00% format.
 
 G1 to G5 answered 2026-12-14 (D-97,
 `correspondence/2026-12-14-pooja-whatsapp-volume-grids-answers-RAW.md`).
-The second round (G8, G9, G10, G12) is sent. Send the third (the
-conditions). G6 (Rashi's approval) is still open. Then: finish the
+The second round is answered in part (D-100). Send the reply with the
+two pictures and the third round (the conditions). G6 (Rashi's approval) is still open. Then: finish the
 book shapes, load and activate November for the volume grid type, put
 the partners on it, set the seven settings. Each is a real-data act.

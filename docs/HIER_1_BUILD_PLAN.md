@@ -36,9 +36,9 @@ BeyondSure still pays the partner only (D-92). The partner pays its team.
 |---|------|-------|--------------------|
 | G1 | Compliance: not a gate (Tanish 2026-12-09). Pooja said "Yes" (D-92); the feature carries a short disclaimer note | - | - |
 | G2 | Cost agreed | Kunal | - |
-| G3 | How level percentages work (BRD OQ-01, 02, 03) | Pooja / XLNC | ANSWERED 2026-12-10 (D-93): default 30% to the partner, 70% shared across the levels; the partner can change it. 2026-12-14 (D-99): "This should be flexible" - no fixed division, set per partner, as built |
+| G3 | How level percentages work (BRD OQ-01, 02, 03) | Pooja / XLNC | ANSWERED 2026-12-10 (D-93): default 30% to the partner, 70% shared across the levels; the partner can change it. 2026-12-14 (D-99): "This should be flexible" - no fixed division, set per partner, as built. D-100: the same share at each level for now; an empty level's share goes to the partner (pick Partner on the rule) |
 | G4 | Who sets it up, who approves (OQ-07) | Pooja | Partner admin sets; BeyondSure admin approves (maker-checker) |
-| G5 | Where the team list comes from: members, parents, levels | Srinivas | ANSWERED 2026-12-10 (D-93): an Excel, "they will share" it. Not on file yet. 2026-12-14 (D-99): ask Srinivas by mail, Pooja in cc; drafted, not sent |
+| G5 | Where the team list comes from: members, parents, levels | Srinivas | ANSWERED 2026-12-10 (D-93): an Excel, "they will share" it. Not on file yet. 2026-12-14 (D-99): ask Srinivas by mail, Pooja in cc; drafted, not sent. The worked sheet goes in the same mail (D-100) |
 | G6 | Which member sold each policy | Srinivas / Pooja | ANSWERED 2026-12-10 (D-93): yes, every policy row will carry the seller's code. No code = split holds. The column name is asked of Srinivas in the same mail (D-99) |
 | G7 | Which figure is "before GST and TDS" | Finance | `gross_referral`: before GST is added and before TDS, the same base TDS is taken on (`engine.py` lines 11-18). Confirm against one worked policy |
 
