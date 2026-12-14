@@ -112,9 +112,9 @@ business of Rs 2 lakh per segment, per insurer, per month.
 | G5 | ANSWERED 2026-12-14 (D-97): no, Pocket is not paid through Concord for now | Pooja |
 | G6 | Rashi's approval, asked for in the mail | Rashi |
 | G7 | CLOSED 2026-12-14: every slab cell is formatted 0.0%, so D-08 pays the one-decimal value shown (0.206975 is 20.7%) | Ours |
-| G8 | CORRECTED 2026-12-14 (D-100): the second Tata AIG and Niva Bupa rows are HIDDEN rows. As the sheet shows, each sits in one row: Tata AIG renewal 12%, Niva Bupa 13% (10% below 10 lakh). Her confirm asked, with a picture | Pooja |
-| G9 | CORRECTED 2026-12-14 (D-100): the 27% sits in a Fresh column the 85% volume health sheet does not show. Fresh is the slab book (23.2%); it is not the 70% grid (22.0%). Her confirm asked, with a picture | Pooja |
-| G10 | BimaFirst grid: what the dates in its Age column mean. The basis half is CLOSED, ours: car comprehensive is paid on OD - the vehicle matrix wins over a grid note (D-03, her 2026-07-11 answer 1.3), so its note 2 does not move it | Pooja |
+| G8 | CORRECTED 2026-12-14 (D-100): the second Tata AIG and Niva Bupa rows are HIDDEN rows. As the sheet shows, each sits in one row: Tata AIG renewal 12%, Niva Bupa 13% (10% below 10 lakh). CONFIRMED 2026-12-14 (D-102): "okay give as it shows" | Pooja |
+| G9 | CORRECTED 2026-12-14 (D-100): the 27% sits in a Fresh column the 85% volume health sheet does not show. Fresh is the slab book (23.2%); it is not the 70% grid (22.0%). CONFIRMED 2026-12-14 (D-102): "go as per the grid shows. 23.2" | Pooja |
+| G10 | BimaFirst grid: what the dates in its Age column mean. ANSWERED 2026-12-14 (D-102): vehicle age, 1 to 10 years and 1 to 3 years. The basis half is CLOSED, ours: car comprehensive is paid on OD - the vehicle matrix wins over a grid note (D-03, her 2026-07-11 answer 1.3), so its note 2 does not move it | Pooja |
 | G11 | BimaFirst grid needs fuel type, seating and the health product variant on the policy | Ours, then Pooja |
 | G12 | A health slab row names several insurers ("Manipal Cigna, Iffco Tokio, Tata AIG, Raheja"): is the commitment met with each insurer alone or with the row together. ANSWERED 2026-12-14 (D-100): separately, as built | Pooja |
 
@@ -205,7 +205,6 @@ TP; school bus; three-wheeler TP; health for four insurers), 0.00% format.
 
 G1 to G5 answered 2026-12-14 (D-97,
 `correspondence/2026-12-14-pooja-whatsapp-volume-grids-answers-RAW.md`).
-The second round is answered in part (D-100) and the reply with the
-two pictures is sent. Send the third round (the conditions). G6 (Rashi's approval) is still open. Then: finish the
+The second round is fully answered (D-100, D-102). Send the third round (the conditions). G6 (Rashi's approval) is still open. Then: finish the
 book shapes, load and activate November for the volume grid type, put
 the partners on it, set the seven settings. Each is a real-data act.

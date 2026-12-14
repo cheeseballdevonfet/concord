@@ -1328,6 +1328,17 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   NOW-AWAITING: Pooja's OK on the two readings and the Age column;
   Srinivas's team list, seller code column name and worked sheet;
   Rashi's approval.
+- 2026-12-14 18:51 and 19:06 - RECEIVED: her WhatsApp answers to grid
+  points 2, 3 and 4 (pay as the sheet shows; fresh below 10 lakh 23.2%;
+  Age column is vehicle age) - D-102; and a mail to Tanish, Rashi and
+  Srinivas, "I haven't been able to add grids", with a Grid Loads
+  screenshot (`correspondence/2026-12-14-pooja-mail-cannot-add-grids-RAW.md`,
+  four index rows).
+  DRAFTED, not sent: the reply on the grid upload, one ask, ask_check
+  stamped (`correspondence/2026-12-14-whatsapp-pooja-grid-upload-reply-DRAFT.md`).
+  Still not sent, as far as known: the third round (two asks); the line
+  to Rashi.
+  NOW-AWAITING: what she tried on Grid Loads; Srinivas; Rashi's approval.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -4811,6 +4822,19 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-14 (s116) - Pooja's mail "haven't been able to add grids"; grid points 2, 3, 4 answered
+
+Her 6:51 pm WhatsApp closes the second round (D-102): pay as the sheet
+shows, fresh below 10 lakh is 23.2%, the BimaFirst Age column is vehicle
+age. Her 7:06 pm mail says she could not add grids. Read first-hand from
+her screenshot: the file is the old May-June 85% book (md5 matches our
+copy), staged and drafted with 0 blocking, never activated - no failure
+is shown. It should be abandoned, not activated: effective August, it
+would price 85% partners from August on. The new volume and BimaFirst
+layouts are not on the screen's list, so she cannot upload those yet.
+Reply drafted with one ask (what she tried), ask_check stamped, not sent.
+Nothing on their server was touched or read.
 
 ### 2026-12-14 (s116) - Pocket ask dropped from the third round
 
