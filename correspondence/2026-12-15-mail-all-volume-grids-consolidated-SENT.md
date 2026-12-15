@@ -1,6 +1,8 @@
-# Mail to Pooja, Rashi, Srinivas - everything open, in one mail (DRAFT)
+# Mail to Pooja, Rashi, Srinivas - everything open, in one mail - SENT
 
-Status: DRAFT, NOT SENT. Drafted by Claude 2026-12-15 on Tanish's ask
+Status: SENT 2026-12-15 by Tanish (his word: "the mail is sent"). The
+sent copy itself is not on file; this is the text as drafted by Claude,
+with the XLNC priority block on top. Drafted by Claude 2026-12-15 on Tanish's ask
 ("a single consolidated mail ... make sure that I don't have to send
 multiple emails"). Sending is Tanish's own act. Reply-all on Pooja's mail
 of 2026-12-14 7:06 pm ("haven't been able to add grids"): it already has

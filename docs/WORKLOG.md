@@ -4855,6 +4855,14 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-12-15 (s116) - Consolidated mail SENT
+
+By Tanish's own hand (his word: "the mail is sent, the push is done").
+The draft is renamed `-SENT`. origin main in sync. Now waiting on:
+Srinivas (pull + migrate, XLNC team list, seller code column, worked
+sheet), Rashi (grid approval), Pooja (asks 2 to 10). Nothing is open
+on our side.
+
 ### 2026-12-15 (s116) - Consolidated mail: XLNC team split put first
 
 Tanish: "add that so they prioritize cause i gotta delive that today".
@@ -4883,7 +4891,7 @@ reply-all on Pooja's mail of 2026-12-14 (Pooja, Rashi, Srinivas are on
 it): the pull steps and the XLNC reminder for Srinivas, the approval
 ask for Rashi, the Abandon note and the load steps for Pooja, her three
 volume points and the six BimaFirst points
-(`correspondence/2026-12-15-mail-all-volume-grids-consolidated-DRAFT.md`,
+(`correspondence/2026-12-15-mail-all-volume-grids-consolidated-SENT.md`,
 10 asks, ask_check stamped: 3 flagged, read, none an answer). The six
 drafts it replaces are marked SUPERSEDED. The ask "which grid were you
 trying to add" is dropped. Not sent. origin main is in sync (pushed by

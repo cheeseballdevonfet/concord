@@ -1,6 +1,6 @@
 # WhatsApp to Srinivas - pull the update (DRAFT)
 
-SUPERSEDED 2026-12-15: folded into the one mail `2026-12-15-mail-all-volume-grids-consolidated-DRAFT.md` (Tanish: one consolidated mail, not several messages). Do not send this one on its own.
+SUPERSEDED 2026-12-15: folded into the one mail `2026-12-15-mail-all-volume-grids-consolidated-SENT.md` (Tanish: one consolidated mail, not several messages). Do not send this one on its own.
 
 Status: DRAFT, NOT SENT. Drafted by Claude 2026-12-14. Sending is
 Tanish's own act, and only AFTER the push to their repository. No ask in
