@@ -4867,9 +4867,11 @@ that has now reached the 90 s budget. Fix: CI installs
 `backend/requirements-dev.txt` (it pulls the runtime pins in), so the
 same suite runs across worker processes as it does locally
 (GATE-TIME-1). The budget is unchanged; no test is touched. The run on
-e2178b2 also failed earlier today; its log was not read. NOT proven
-until the next GitHub run is green: the parallel suite has never run
-on that Linux runner.
+e2178b2 also failed earlier today; its log was not read. PROVEN
+2026-12-15: pushed by Tanish (01edb75, with the clumsypasta login - the
+x-access-token one is refused on a workflow file); the GitHub run on
+01edb75 completed with success in 2 min 11 s (the failed one took
+3 min 21 s).
 
 ### 2026-12-15 (s116) - Rashi approved the grids
 
