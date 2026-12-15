@@ -14,15 +14,19 @@ It REPLACES these drafts, none of which is to be sent on its own:
 `2026-12-15-whatsapp-pooja-volume-grids-how-to-load-DRAFT.md`,
 `2026-12-15-whatsapp-pooja-bimafirst-grid-asks-DRAFT.md`.
 
-Subject: Re: (her subject, unchanged)
+Subject: Re: (her subject, unchanged). The first block is the XLNC team
+split, marked needed today (Tanish 2026-12-15: "add that so they
+prioritize cause i gotta delive that today").
 
 Hello all,
 
-The volume partner grids can now be uploaded on Grid Loads. The code is on the repository (main). Steps and open points below, by name.
+PRIORITY - XLNC TEAM SPLIT, NEEDED TODAY
+The XLNC team split is built and the code is on the repository (main). Please take this first; we need it running today.
+- Srinivas: git pull, python manage.py migrate, rebuild the front end, restart the server. New tables only, no new packages.
+- Srinivas: the three items from my 14 Dec mail. XLNC's team list as an Excel (member code, member name, reports-to code), the policy file column that carries the seller code, and one hand-worked sheet of about 10 policies.
+- Pooja: once the team list is in, on the Team Split screen: Upload team list, enter XLNC's rule, and a second Admin approves it. Then Work out the split for the month.
 
-SRINIVAS
-- git pull, python manage.py migrate, rebuild the front end, restart the server. New tables only, no new packages.
-- Still needed from my 14 Dec mail: the XLNC team list, the seller code column and one worked sheet.
+The same update also lets the volume partner grids be uploaded on Grid Loads. Steps and open points for that are below, by name.
 
 RASHI
 
@@ -89,3 +93,4 @@ ask_check stamp: run 2026-12-15 - 10 asks vs 532 recorded client answers; 3 flag
 - Ask 1 (Rashi's approval) matched Deepak 2026-07-22 (`2026-07-22-finance-asks-ANSWER-LOG.md:70`, rates supplied in July) and Pooja's answers 1 and 2 of 2026-12-14 (`2026-12-14-pooja-whatsapp-volume-grids-answers-RAW.md:15-16`, slab basis and start month). None is an approval. Pooja's own mail of 2026-12-10 asks Rashi to approve (`2026-12-10-pooja-mail-volume-grids-RAW.md:39`); no reply from Rashi is on file.
 - Ask 2 (share not met) matched the same Deepak line. It says nothing about a partner below a share.
 - Ask 4 (SME and Travel) matched Pooja's answer 3 (`...answers-RAW.md:17`, one grid for BimaFirst and Pay Maaster). Not about SME or Travel.
+- Re-run 2026-12-15 after the XLNC priority block was added: the ten asks are unchanged, the same three flagged, read as above.

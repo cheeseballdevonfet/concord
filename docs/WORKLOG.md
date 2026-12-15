@@ -4855,6 +4855,14 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-12-15 (s116) - Consolidated mail: XLNC team split put first
+
+Tanish: "add that so they prioritize cause i gotta delive that today".
+The consolidated mail now opens with a block "PRIORITY - XLNC TEAM
+SPLIT, NEEDED TODAY": Srinivas's pull, his three items from the 14 Dec
+mail, and Pooja's set-up on Team Split. The ten asks are unchanged;
+ask_check re-run, same three flagged, already read. Not sent.
+
 ### 2026-12-15 (s116) - Local database backed up and migrated
 
 On Tanish's permission for the backup command: `db_backup.py` wrote a
