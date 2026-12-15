@@ -4164,8 +4164,11 @@ their recalibration into the same commit.>
   be7628a, fetched the same hour: 32 files, 7 new, 25 changed, nothing
   deleted; 3,579 tests pass from that exact tree on SQLite (48 skipped:
   no client files there). The one new migration creates one table with
-  a plain unique constraint. NOT run on MySQL here. The push is
-  Tanish's.
+  a plain unique constraint. NOT run on MySQL here. PUSHED 2026-12-15
+  by Tanish's own hand: be7628a..c177805, a fast-forward, read back
+  c177805. Their test workflow on c177805 (MySQL 8.1): completed,
+  success (06:51-06:57 UTC). Production needs a pull, `migrate`, the
+  front end rebuilt and a restart.
 - XLS-XLSB-1 (P1, opened 2026-11-20): Concord refuses old binary .xls and
   .xlsb statement files by design (`misfile.py`); Go Digit (.xlsb), Shriram
   and Manipal Cigna (.xls) send them. It has stopped the client three times
@@ -4851,6 +4854,13 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-15 (s116) - Delivery pushed to their repository
+
+By Tanish's own hand: their repository be7628a..c177805, read back at
+c177805; their test workflow on it completed with success (MySQL 8.1).
+The pull note for Srinivas can go now. Production is unchanged until he
+pulls and migrates. Nothing sent by the platform.
 
 ### 2026-12-15 (s116) - Next delivery to their repository prepared, not pushed
 

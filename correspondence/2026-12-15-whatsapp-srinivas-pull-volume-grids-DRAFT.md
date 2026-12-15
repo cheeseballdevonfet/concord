@@ -20,7 +20,9 @@ No new packages. It brings: the volume partner grids can now be uploaded on Grid
 ## Notes (not part of the message)
 
 - The copy is one commit (c177805) on their head be7628a, built from
-  `mysql-copy` cb4c13b, in a scratch clone. NOT pushed. 32 files: 7 new,
+  `mysql-copy` cb4c13b. PUSHED by Tanish 2026-12-15 (c177805); their
+  MySQL test run on it completed with success. This note can go now.
+  32 files: 7 new,
   25 changed, none deleted. 3,579 tests pass from that exact tree on
   SQLite (48 skipped: no client files there). Not run on MySQL here;
   their own test run does that after the push.
