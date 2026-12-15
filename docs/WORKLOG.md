@@ -1338,7 +1338,9 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   stamped (`correspondence/2026-12-14-whatsapp-pooja-grid-upload-reply-DRAFT.md`).
   Still not sent, as far as known: the third round (two asks); the line
   to Rashi.
-  NOW-AWAITING: what she tried on Grid Loads; Srinivas; Rashi's approval.
+  NOW-AWAITING (2026-12-15): Srinivas (pull + migrate, XLNC team list,
+  seller code column, worked sheet); Pooja (asks 2 to 10 of the
+  consolidated mail). Rashi's approval ARRIVED 2026-12-15 (D-104).
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -4854,6 +4856,17 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-15 (s116) - Rashi approved the grids
+
+Her mail, 2026-12-15 3:43 pm, transcribed and logged
+(`correspondence/2026-12-15-rashi-mail-grids-approved-RAW.md`): the
+volume grids and the BimaFirst / Pay Maaster grid of 10 Dec are
+approved. D-104, one answer-index row, plan gate G6 closed. No code
+changes. The volume grids can be activated by the client once Srinivas
+has pulled and migrated (D-103). BimaFirst is approved but not built;
+it waits on Pooja's asks 5 to 10. Still waiting: Srinivas (pull, XLNC
+team list, seller code column, worked sheet); Pooja (asks 2 to 10).
 
 ### 2026-12-15 (s116) - Consolidated mail SENT
 

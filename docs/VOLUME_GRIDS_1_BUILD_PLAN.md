@@ -81,7 +81,7 @@ Anything unanswered holds the policy with the reason; nothing is guessed.
 | A volume partner's SME or Travel policy | she says whether the 85% rates stay (round 3, ask 3; G14) |
 | Fresh below 10 lakh on the SBI / New India / United line | never read: two rows say "SI 10L and above", the third already covers below 10 lakh |
 | A policy of SBI, New India, United or Chola (health); Reliance, United or Chola (motor) | the insurer has a name in the master and a declared pair |
-| Activating the volume grids on their server | G6 Rashi's approval; theirs to press (D-103) |
+| Activating the volume grids on their server | Rashi approved 2026-12-15 (D-104); waits on Srinivas's pull; theirs to press (D-103) |
 | The BimaFirst / Pay Maaster grid | G11 |
 
 Not built: the BimaFirst grid. No partner is on the volume grid type.
@@ -151,7 +151,7 @@ business of Rs 2 lakh per segment, per insurer, per month.
 | G3 | ANSWERED 2026-12-14 (D-97): one grid for both; Master Pay is PAY MAASTER FINTECH (pAY) | Pooja |
 | G4 | ANSWERED 2026-12-14 (D-97): Concord checks the notes' conditions except the claims ratio | Pooja |
 | G5 | ANSWERED 2026-12-14 (D-97): no, Pocket is not paid through Concord for now | Pooja |
-| G6 | Rashi's approval, asked for in the mail. It gates ACTIVATE on their server, not our build (D-103) | Rashi |
+| G6 | CLOSED 2026-12-15: Rashi approved the volume grids and the BimaFirst / Pay Maaster grid (D-104). It gated ACTIVATE on their server, not our build (D-103) | Rashi |
 | G7 | CLOSED 2026-12-14: every slab cell is formatted 0.0%, so D-08 pays the one-decimal value shown (0.206975 is 20.7%) | Ours |
 | G8 | CORRECTED 2026-12-14 (D-100): the second Tata AIG and Niva Bupa rows are HIDDEN rows. As the sheet shows, each sits in one row: Tata AIG renewal 12%, Niva Bupa 13% (10% below 10 lakh). CONFIRMED 2026-12-14 (D-102): "okay give as it shows" | Pooja |
 | G9 | CORRECTED 2026-12-14 (D-100): the 27% sits in a Fresh column the 85% volume health sheet does not show. Fresh is the slab book (23.2%); it is not the 70% grid (22.0%). CONFIRMED 2026-12-14 (D-102): "go as per the grid shows. 23.2" | Pooja |
@@ -263,10 +263,11 @@ TP; school bus; three-wheeler TP; health for four insurers), 0.00% format.
 G1 to G5 answered 2026-12-14 (D-97,
 `correspondence/2026-12-14-pooja-whatsapp-volume-grids-answers-RAW.md`).
 The second round is fully answered (D-100, D-102). Send the third round
-(three asks). G6 (Rashi's approval) is still open. The health, motor and
+(three asks; sent 2026-12-15 in the consolidated mail). G6 is closed:
+Rashi approved 2026-12-15 (D-104). The health, motor and
 life shapes are declared and proven (2026-12-15), and the canonical
 insurer names are mapped to the volume rows. The screen load is built
-(D-103). Theirs, on their server, after Rashi approves: upload the
+(D-103). Theirs, on their server, after Srinivas's pull: upload the
 four files on Grid Loads for November, activate, move the partners to
 "Volume partners (85%)" in the partner drawer, set the seven settings
 on Volume Slabs. Each is a real-data act and none is ours.
