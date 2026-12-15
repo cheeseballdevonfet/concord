@@ -4855,6 +4855,18 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-12-15 (s116) - Local database backed up and migrated
+
+On Tanish's permission for the backup command: `db_backup.py` wrote a
+raw copy outside the repo (`C:\Users\tanix\concord-backups.sqlite3`,
+20,086,784 bytes, integrity_check ok, 58 tables, 52,798 rows, every
+table counts the same on both sides). Then `migrate core` applied
+0054_hierarchy_split, 0055_volume_grids and 0056_grid_load_books, each
+OK; `migrate --check` exit 0, `makemigrations --check` no changes.
+Schema only: new tables and columns, no data migration, no real grid
+loaded, no partner on a volume grid. This closes the "still unapplied"
+line in the entry below.
+
 ### 2026-12-15 (s116) - One consolidated mail in place of six drafts
 
 Tanish: "a single consolidated mail ... make sure that I don't have to
