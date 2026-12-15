@@ -1,5 +1,7 @@
 # WhatsApp to Pooja - volume grids, the conditions (DRAFT)
 
+SUPERSEDED 2026-12-15: folded into the one mail `2026-12-15-mail-all-volume-grids-consolidated-DRAFT.md` (Tanish: one consolidated mail, not several messages). Do not send this one on its own.
+
 Status: DRAFT, NOT SENT. Drafted by Claude 2026-12-14; ask 3
 added 2026-12-15 after the volume books were re-read with their hidden
 sheets, rows and columns. Sending is Tanish's own act. Follows her answer

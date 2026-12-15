@@ -1,5 +1,7 @@
 # WhatsApp to Pooja - the grid upload (DRAFT)
 
+SUPERSEDED 2026-12-15: folded into the one mail `2026-12-15-mail-all-volume-grids-consolidated-DRAFT.md` (Tanish: one consolidated mail, not several messages). Do not send this one on its own.
+
 Status: DRAFT, NOT SENT. Drafted by Claude 2026-12-14. Sending is
 Tanish's own act. Answers her mail of 2026-12-14 7:06 pm
 (`2026-12-14-pooja-mail-cannot-add-grids-RAW.md`).

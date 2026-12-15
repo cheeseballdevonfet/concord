@@ -4855,6 +4855,22 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-12-15 (s116) - One consolidated mail in place of six drafts
+
+Tanish: "a single consolidated mail ... make sure that I don't have to
+send multiple emails". Every unsent message is folded into ONE mail, a
+reply-all on Pooja's mail of 2026-12-14 (Pooja, Rashi, Srinivas are on
+it): the pull steps and the XLNC reminder for Srinivas, the approval
+ask for Rashi, the Abandon note and the load steps for Pooja, her three
+volume points and the six BimaFirst points
+(`correspondence/2026-12-15-mail-all-volume-grids-consolidated-DRAFT.md`,
+10 asks, ask_check stamped: 3 flagged, read, none an answer). The six
+drafts it replaces are marked SUPERSEDED. The ask "which grid were you
+trying to add" is dropped. Not sent. origin main is in sync (pushed by
+Tanish). Local database: migrations 0054 to 0056 are still unapplied -
+the backup that must come first was refused to me, so backup + migrate
+stay Tanish's two commands.
+
 ### 2026-12-15 (s116) - Delivery pushed to their repository
 
 By Tanish's own hand: their repository be7628a..c177805, read back at

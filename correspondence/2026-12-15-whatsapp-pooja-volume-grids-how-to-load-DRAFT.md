@@ -1,5 +1,7 @@
 # WhatsApp to Pooja - how to load the volume grids (DRAFT)
 
+SUPERSEDED 2026-12-15: folded into the one mail `2026-12-15-mail-all-volume-grids-consolidated-DRAFT.md` (Tanish: one consolidated mail, not several messages). Do not send this one on its own.
+
 Status: DRAFT, NOT SENT. Drafted by Claude 2026-12-15. Sending is
 Tanish's own act, and only AFTER Srinivas has taken the update. No ask in
 it, so no ask_check.
