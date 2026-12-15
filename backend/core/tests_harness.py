@@ -973,7 +973,7 @@ class BehaviorGateParallelTests(SimpleTestCase):
             0, 'tblib\nRan 3 tests in 0.1s\n\nOK\n')[0], 0)
 
     def test_without_tblib_it_runs_in_one_process_and_says_so(self):
-        # CI installs the runtime pins only. There the gate must behave
+        # A venv with the runtime pins only (CI until 2026-12-15). There the gate must behave
         # exactly as it did before: the same suite, one process - never a
         # refusal, never a skipped test - with a line saying why it was
         # slow and what to install.

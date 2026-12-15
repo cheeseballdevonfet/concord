@@ -69,10 +69,16 @@ jobs:
       - name: Create the project venv
         # The gates invoke `.venv` explicitly (the system python has no
         # Django), and behavior_gate resolves Scripts/ or bin/ per platform.
+        # The DEV pins (they pull the runtime pins in), for tblib: without it
+        # behavior_gate runs the suite in ONE process, and on this runner
+        # that reached preship's 90 s budget - the run on 31b2756
+        # (2026-12-15) failed on the clock with no failing test. With tblib
+        # the same suite runs across worker processes, as it does locally
+        # (GATE-TIME-1). The budget is left where it is.
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install --upgrade pip
-          .venv/bin/python -m pip install -r backend/requirements.txt
+          .venv/bin/python -m pip install -r backend/requirements-dev.txt
 
       - name: Install frontend dependencies
         working-directory: frontend

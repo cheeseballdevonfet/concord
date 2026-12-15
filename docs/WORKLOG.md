@@ -4857,6 +4857,20 @@ their recalibration into the same commit.>
 
 ## 6. Session log (append-only, newest first)
 
+### 2026-12-15 (s116) - GitHub ship gate timed out; CI now runs the suite in parallel
+
+Run #205 on 31b2756 failed: `[behavior] TIMED OUT after 90s`, no test
+failed, 10 other checks passed (Tanish's screenshot of the log). Cause:
+`ci.yml` installed `backend/requirements.txt` only, so there was no
+tblib and `behavior_gate` ran the suite in ONE process; on the runner
+that has now reached the 90 s budget. Fix: CI installs
+`backend/requirements-dev.txt` (it pulls the runtime pins in), so the
+same suite runs across worker processes as it does locally
+(GATE-TIME-1). The budget is unchanged; no test is touched. The run on
+e2178b2 also failed earlier today; its log was not read. NOT proven
+until the next GitHub run is green: the parallel suite has never run
+on that Linux runner.
+
 ### 2026-12-15 (s116) - Rashi approved the grids
 
 Her mail, 2026-12-15 3:43 pm, transcribed and logged

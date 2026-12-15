@@ -77,7 +77,8 @@ FAIL_TAIL_LINES = 60
 
 def run_mode(serial_asked, tblib_ok):
     """(serial, note) - HOW this run executes. Parallel needs tblib (above);
-    an environment without it - CI installs the runtime pins only - runs
+    an environment without it - one that installed the runtime pins only
+    (CI did until 2026-12-15, and timed out there in one process) - runs
     the SAME suite in one process, exactly as every run did before
     GATE-TIME-1, and the note says why it was slow. Never a refusal and
     never a skipped test: the fallback costs time, not coverage. PURE:
