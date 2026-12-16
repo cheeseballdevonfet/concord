@@ -277,7 +277,11 @@ class TwoFileLoadTests(_Api):
             self):
         """File -> screen -> the production calculation run: the record
         carries the rate the sheet shows for the slab the month earned,
-        and a month that misses the book share holds, with the reason."""
+        and a month that misses the book share is paid the No commitment
+        column, with the reason."""
+        # RECALIBRATED s117 (D-105, Pooja 2026-12-16: "we pay at the
+        # no-commitment rate in the volume grids"): the lopsided partner
+        # was asserted HELD while nobody had said what a missed share pays.
         from core import calc_runs
         self.loaded()
         slab = models.PartnerSlab.objects.get(code='VOL_SYN')
@@ -318,9 +322,12 @@ class TwoFileLoadTests(_Api):
                          kept.hold_reason)
         self.assertEqual(kept.rate_used, Decimal('12'))
         held = record(alone)
-        self.assertEqual(held.status, models.CommissionStatus.HOLD)
-        self.assertIn('Motor share of the book', held.hold_reason)
-        self.assertIsNone(held.net_payable)
+        self.assertEqual(held.status, models.CommissionStatus.CALCULATED,
+                         held.hold_reason)
+        self.assertEqual(held.rate_used, Decimal('29'))  # No commitment
+        self.assertIn('Motor share of the book', repr(held.applied_rules))
+        self.assertGreater(held.net_payable, 0)
+        self.assertLess(held.net_payable, paid.net_payable)
 
     def test_a_refused_name_applies_none_and_the_draft_stands(self):
         bad = SYNTH_PAIRS + [grid_name_maps.NamePair(

@@ -1354,8 +1354,9 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   (`correspondence/2026-12-16-mail-pooja-reply-segment-meeting-DRAFT.md`).
   NOW-AWAITING: Srinivas (pull + migrate, XLNC team list, seller code
   column, worked sheet); Pooja (segment, once the reply goes).
-  OWED BY US: the policy file Excel; the three volume build changes of
-  D-105.
+  OWED BY US: the policy file Excel. The three volume build changes of
+  D-105 were BUILT the same day (VOLUME-RULES-1), not yet pushed to
+  their repository.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -4871,6 +4872,22 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-16 (s117) - Pooja's volume answers built (VOLUME-RULES-1)
+
+Seam (a) go: Tanish, "Yes, build them". Three holds replaced (D-105):
+a missed 20% health or motor share now reads the slab lines at No
+Commitment; the 30:70 mix is read on the whole health book only (the
+per-insurer reading is gone); Life, SME and Travel of a volume partner
+with no volume grid of their own read the 85% grid (TYPE_2, declared
+in `grid_slab_specs.BASE_SLAB_CODES`; the base must be active,
+non-volume and the same share, else the policy holds; the record
+carries `grid_from`). Health and motor never fall back. An
+unmeasurable condition (Pocket share above 0, a mix that straddles
+30%) still holds. Engine and frozen region untouched; no migration.
+Dossier VOLUME-RULES-1; fix_proof re-proved all three source files
+red. Not deployed to their repository. Still held: volume PA fresh
+(G13), the BimaFirst grid (segment open), the policy file Excel.
 
 ### 2026-12-16 (s117) - Pooja answered the grid asks; reply drafted
 

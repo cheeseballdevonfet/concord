@@ -956,6 +956,11 @@
     - the dimension name `commitment_slab`: volume_slabs.DIMENSION ->
       rate_resolver._raw_input + _derive_dimension -> a slab book's
       dimension source_ref. One string, read in three places.
+    - the base grid type (D-105): grid_slab_specs.BASE_SLAB_CODES
+      (VOL_85 -> TYPE_2) + volume_slabs.BASE_GRID_PRODUCTS (Life, SME,
+      Travel) -> volume_slabs.base_grid_slab (active, non-volume, same
+      share) -> rate_resolver STEP 1 `applied['grid_from']`. Nothing
+      else reads them.
     - PartnerSlab.is_volume -> volume_slabs.slab_for_policy (only such a
       partner reads the month) -> month_view `on_volume_grid`.
     - the screen: shell/nav.ts `volumeslabs` -> shell/icons.tsx ->

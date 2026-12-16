@@ -23,16 +23,18 @@ WHAT THE BOOKS SAY and is built as written:
   * the motor book's own qualifying gates carry no fresh mix, so motor has
     none here.
 
-WHAT IS OPEN - AND SO HOLDS, NEVER GUESSED (asked 2026-12-14, round 3):
-  * the 20% health / 20% motor / 10% Pocket book mix. The books do not say
-    what a partner who misses it is paid, so a miss is UNDERIVABLE (the policy
-    holds) rather than a silent drop to No Commitment or to nothing. Pocket is
-    not in Concord at all, so its share cannot be measured: a POCKET share
-    above 0 in the config is unmeasurable and holds; 0 means finance has said
-    to leave Pocket out;
-  * the 30:70 mix is checked two ways, on the partner's whole health book and
-    on the one insurer's (the note calls it "insurer-imposed"). The slab
-    stands only when both readings agree;
+WHAT SHE SETTLED 2026-12-16 (D-105):
+  * a partner under the 20% health or 20% motor share of its book is paid
+    the No Commitment column ("we pay at the no-commitment rate in the volume
+    grids"). Pocket is not in Concord at all, so its share cannot be
+    measured: a POCKET share above 0 in the config is unmeasurable and
+    holds; 0 means finance has said to leave Pocket out;
+  * the 30:70 mix is checked on the partner's WHOLE health book in the
+    month, never one insurer's (the grid's notes do not put it per insurer);
+  * Life, SME and Travel are paid on the 85% grid: only health fresh and
+    motor change (see `base_grid_slab`).
+
+WHAT IS OPEN - AND SO HOLDS, NEVER GUESSED:
   * a plan type Concord cannot read as fresh or not, a Top Up (it PRICES as
     fresh, D-78, but nobody has said it counts toward a commitment) and a
     multi-year policy (its premium base is held, D-40) are counted both ways.
@@ -50,7 +52,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.db import transaction
 
-from core import models, normalize, partner_slabs
+from core import grid_slab_specs, models, normalize, partner_slabs
 
 ZERO = Decimal('0')
 HUNDRED = Decimal(100)
@@ -71,6 +73,12 @@ SLAB_ORDER = (Slab.NONE, Slab.L2, Slab.L5, Slab.L10)
 # The products that HAVE a commitment slab grid. Life, SME and Travel ride the
 # volume partner's 85% rates with no slab axis.
 SLAB_PRODUCTS = (models.ProductLine.HEALTH, models.ProductLine.MOTOR)
+
+# D-105: the products a volume grid type reads from its BASE grid type when
+# it has no grid of its own for the month. Health and motor never do: their
+# rate is the slab grid, and a missing one holds.
+BASE_GRID_PRODUCTS = (models.ProductLine.LIFE, models.ProductLine.SME,
+                      models.ProductLine.TRAVEL)
 
 MET = 'MET'
 NOT_MET = 'NOT_MET'
@@ -365,13 +373,6 @@ def _mix(fresh_low, fresh_high, total, needed, what):
                      % (what, _pct(low), _pct(high), _pct(needed))), low
 
 
-def _both(a, b):
-    """Two readings of one condition: it stands only when they agree."""
-    if a == b:
-        return a
-    return UNKNOWN
-
-
 def _build(partner_id, cycle_month, buckets, config):
     by_product = {}
     for (product, _ins), b in buckets.items():
@@ -456,29 +457,28 @@ def _build(partner_id, cycle_month, buckets, config):
             if book_unknown:
                 paid, paid_reason = None, book_unknown[0].detail
             elif book_missed:
-                paid = None
-                paid_reason = ('%s The grid does not say what is paid '
-                               'then.' % ' '.join(
-                                   '%s: %s' % (c.label, c.detail)
-                                   for c in book_missed))
+                # D-105 (Pooja, 2026-12-16): "we pay at the no-commitment
+                # rate in the volume grids". A miss takes the uplift away;
+                # it never takes the line below No commitment.
+                paid = Slab.NONE
+                paid_reason = ('%s So the grid is read at No commitment.'
+                               % ' '.join('%s: %s' % (c.label, c.detail)
+                                          for c in book_missed))
         if b.product == models.ProductLine.HEALTH:
-            ins_status, ins_detail, _p = _mix(
-                b.fresh_low, b.fresh_high, b.total, mix_needed, b.insurer)
-            mix = _both(book_status, ins_status)
-            # A line that earned No commitment is read there whatever the
-            # mix says: the mix can only take an uplift away.
+            # D-105: the mix is the partner's WHOLE health book in the
+            # month, never one insurer's. A line that earned No commitment
+            # is read there whatever the mix says: the mix can only take an
+            # uplift away.
+            mix = book_status
             if paid is not None and paid != Slab.NONE:
                 if mix == NOT_MET:
                     paid = Slab.NONE
-                    paid_reason = ('Fresh mix not met (%s %s), so the grid '
-                                   'is read at No commitment.'
-                                   % (book_detail, ins_detail))
+                    paid_reason = ('Fresh mix not met (%s), so the grid '
+                                   'is read at No commitment.' % book_detail)
                 elif mix == UNKNOWN:
                     paid = None
-                    paid_reason = ('The fresh mix reads differently on the '
-                                   'whole health book and on this insurer, '
-                                   'or cannot be settled: %s %s'
-                                   % (book_detail, ins_detail))
+                    paid_reason = ('The fresh mix cannot be settled: %s'
+                                   % book_detail)
         lines.append(Line(
             product=b.product, insurer=b.insurer, fresh=b.fresh,
             fresh_low=b.fresh_low, fresh_high=b.fresh_high, other=b.other,
@@ -544,6 +544,45 @@ def slab_for_policy(policy):
         return False, None, line.paid_reason, meta
     meta['read_at'] = str(line.paid)
     return True, str(line.paid), line.paid_reason, meta
+
+
+def base_grid_slab(slab, product):
+    """(base PartnerSlab or None, reason) - the grid type a volume partner's
+    `product` is read from when the volume grid type has no grid of its own
+    for the month (D-105: Life, SME and Travel stay on the 85% grid).
+
+    (None, '') when the question does not arise: not a volume grid type, or
+    a product that is only ever read from the volume grid (health, motor).
+    (None, reason) when it arises but no base can be trusted: the caller
+    HOLDS and shows the reason. A base must be an active, non-volume grid
+    type paying the SAME share as the volume one, so a wrong declaration
+    holds rather than pays a 70% rate as 85%."""
+    if slab is None or not slab.is_volume:
+        return None, ''
+    if product not in BASE_GRID_PRODUCTS:
+        return None, ''
+    code = grid_slab_specs.BASE_SLAB_CODES.get(slab.code)
+    if code is None:
+        return None, ('Grid type %s declares no base grid type for %s.'
+                      % (slab.code, product))
+    base = models.PartnerSlab.objects.filter(code=code).first()
+    if base is None:
+        return None, ('The base grid type %s of %s does not exist.'
+                      % (code, slab.code))
+    if not base.is_active:
+        return None, ('The base grid type %s of %s is deactivated.'
+                      % (code, slab.code))
+    if base.is_volume:
+        return None, ('The base grid type %s of %s is itself a volume '
+                      'grid type.' % (code, slab.code))
+    if (base.slab_pct is None or slab.slab_pct is None
+            or base.slab_pct != slab.slab_pct):
+        return None, ('The base grid type %s pays %s%%, %s pays %s%%: they '
+                      'must be the same share.'
+                      % (code, base.slab_pct, slab.code, slab.slab_pct))
+    return base, ('%s is paid on the %s grid (D-105: Life, SME and Travel '
+                  'stay on the 85%% grid for volume partners).'
+                  % (product, code))
 
 
 # ---------------------------------------------------------------------------

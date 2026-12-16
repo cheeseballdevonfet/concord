@@ -67,6 +67,13 @@ see "Review findings".
   at the shown rates. A volume file that would change a list or band
   the standard grids read is refused at the DRAFT step.
 
+- **Her answers of 2026-12-16 built the same day (D-105,
+  VOLUME-RULES-1)**: a missed health or motor share reads the slab
+  lines at No Commitment; the fresh mix is the whole health book;
+  Life, SME and Travel with no volume grid of their own read the 85%
+  grid (TYPE_2, same share checked, recorded as `grid_from`). Health
+  and motor never fall back.
+
 ## What is held
 
 Anything unanswered holds the policy with the reason; nothing is guessed.
@@ -74,11 +81,10 @@ Anything unanswered holds the policy with the reason; nothing is guessed.
 | Held | Until |
 |------|-------|
 | Every volume partner's fresh health and motor policy | the seven settings are set (Pocket share is 0, D-101) |
-| A partner under the health or motor share | ANSWERED 2026-12-16 (D-105): paid No Commitment. Holds until that is built |
-| A health line whose two mix readings disagree | ANSWERED 2026-12-16 (D-105): the whole health book in the month. Holds until the per-insurer reading is dropped |
+| A health line whose whole-book fresh mix cannot be settled (unsure plan types straddle 30%) | the plan type is corrected |
 | A line with a policy not settled as fresh, when it could change the slab | the plan type is corrected |
 | A volume partner's fresh Personal Accident policy | a volume book shows a cell for it (G13, ours). The rate is settled: 15% (her 2026-07-10 answer) |
-| A volume partner's SME or Travel policy | ANSWERED 2026-12-16 (D-105): the 85% grid. Holds until that fallback is built (G14) |
+| A volume partner's Life, SME or Travel policy with no volume grid AND no ACTIVE 85% grid for it | the 85% grid is active (D-105) |
 | Fresh below 10 lakh on the SBI / New India / United line | never read: two rows say "SI 10L and above", the third already covers below 10 lakh |
 | A policy of SBI, New India, United or Chola (health); Reliance, United or Chola (motor) | the insurer has a name in the master and a declared pair |
 | Activating the volume grids on their server | Rashi approved 2026-12-15 (D-104); waits on Srinivas's pull; theirs to press (D-103) |

@@ -6503,3 +6503,70 @@ database as it stands then; nothing is cached or precomputed.
 mode of this check is a refused load with the reason, never a loaded
 one. Without it a volume life file could have re-priced standard
 partners' life policies from its month on with only a warning line.
+
+## 2026-12-16 (s117) - VOLUME-RULES-1: Pooja's answers on the volume grid conditions (D-105)
+
+FILES: backend/core/volume_slabs.py, backend/core/rate_resolver.py, backend/core/grid_slab_specs.py, backend/core/tests_volume_slabs.py, backend/core/tests_grid_volume_load.py
+
+TOUCHED: three holds replaced by her answers of 2026-12-16 (seam (a)
+go: Tanish, "Yes, build them", same session). (1) A missed 20% health
+or motor share reads every slab line of the partner at No commitment
+instead of holding (`_build`). (2) The 30:70 fresh mix is read on the
+whole health book only; the per-insurer reading and `_both` are gone.
+(3) A volume grid type with no ACTIVE grid of its own for Life, SME or
+Travel reads its declared base grid type (`grid_slab_specs.
+BASE_SLAB_CODES`, VOL_85 -> TYPE_2) through
+`volume_slabs.base_grid_slab`; the resolver records `grid_from`. The
+engine and its frozen region are not touched.
+
+1. THE GENERAL RULE. A volume condition that is MISSED takes the slab
+uplift away and nothing more; a condition that cannot be MEASURED holds.
+The mix belongs to the partner's health book, like the shares belong to
+the partner's book. A volume grid type changes only health fresh and
+motor; any other line is the same-share standard grid's.
+
+2. ADJACENT INPUTS (tests_volume_slabs, all measured):
+
+| Case | Result |
+|---|---|
+| Motor share 16.7%, health line earned Rs 2 lakh | paid No commitment, reason names the motor share |
+| Same, the motor line that earned nothing | No commitment, with the reason |
+| Health share 10%, motor line earned Rs 5 lakh | motor line No commitment (the share is the partner's) |
+| Pocket share set above 0 and motor missed | still HOLDS (unmeasurable beats missed) |
+| Book 65% fresh, one insurer 25% | that insurer keeps Rs 2 lakh |
+| Book 25% fresh, one insurer 100% | that insurer No commitment |
+| Book mix straddles 30% on unsure premium | HOLDS, "cannot be settled" |
+| Missed share, resolver | prices at the No commitment cell (29), reason in the record |
+| Missed share, the production run on a screen-loaded grid (tests_grid_volume_load) | CALCULATED at 29, less than the balanced partner's 33.4 on the same premium |
+| Volume SME / Travel / Life, no volume grid | 85% grid's cell, `grid_from` TYPE_2, the 85% version id |
+| Volume SME with its own volume grid | its own grid, no `grid_from` |
+| Volume health or motor, no volume grid, 85% grid present | HOLDS (VERSION), never falls back |
+| Base pays 70% | HOLDS, "must be the same share" |
+| Base deactivated / itself volume / missing | HOLDS, each named |
+| Base has no grid for the product | HOLDS naming the base |
+| Plain slab with no SME grid | HOLDS as before, no base read |
+
+3. THE SAME VALUE ELSEWHERE. `line.paid` / `paid_reason` are read by the
+resolver (`slab_for_policy`) and by the Volume Slabs screen
+(`month_view`) from the same `_build`, so the screen shows the same
+No commitment and reason the run prices at. The base grid is used only
+inside `resolve_rate` STEP 1; every reader of a priced record's grid
+(`payouts` grid label, the quote API's provenance) reads
+`applied['version']`, which is the 85% version actually used. The grid
+catalog lists versions per slab and is unchanged: it shows the TYPE_2
+version as resolving, which is what prices.
+
+4. SURVIVES REGENERATION. Nothing is stored: the position is measured
+live each run, and the base version is picked by month like any other.
+A new month's 85% SME grid is picked up as soon as it is ACTIVE. If
+TYPE_2 is ever re-coded or re-shared, the base check holds every
+fallback policy with the reason.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? (1) and (2) now PAY the
+No commitment rate on a miss - that is her answer, word for word, and
+No commitment is the lowest rate the grid offers, so an error here can
+only under-pay the uplift, never over-pay it; an unmeasurable condition
+still holds. (3) a wrong base would pay a wrong rate, so the base must be
+active, non-volume and the same share as the volume grid type or the
+policy holds; health and motor never fall back, so a missing volume grid
+cannot be priced at the 85% rate.

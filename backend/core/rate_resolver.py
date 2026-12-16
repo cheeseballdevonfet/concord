@@ -1058,18 +1058,40 @@ def resolve_rate(policy, as_of=None, config=None) -> RateResolution:
     applied['slab_source'] = slab_source
 
     # STEP 1 - the grid version (latest ACTIVE for this product+slab).
-    version = (models.RateGridVersion.objects
-               .filter(product=policy.product, partner_slab=slab,
-                       status=models.GridVersionStatus.ACTIVE,
-                       effective_month__lte=as_of)
-               .order_by('-effective_month').first())
+    def _active_version(for_slab):
+        return (models.RateGridVersion.objects
+                .filter(product=policy.product, partner_slab=for_slab,
+                        status=models.GridVersionStatus.ACTIVE,
+                        effective_month__lte=as_of)
+                .order_by('-effective_month').first())
+
+    version = _active_version(slab)
+    base_note = ''
+    if version is None:
+        # D-105: a volume grid type with no grid of its own for Life, SME
+        # or Travel reads its DECLARED base grid type (the 85% book). The
+        # one declared exception to "another slab's grid is never
+        # borrowed"; volume_slabs.base_grid_slab refuses any base that
+        # does not pay the same share, and health / motor never fall back.
+        base, base_why = volume_slabs.base_grid_slab(slab, policy.product)
+        if base is not None:
+            version = _active_version(base)
+            if version is not None:
+                applied['grid_from'] = {'slab': base.code,
+                                        'reason': base_why}
+            else:
+                base_note = (' Its base grid type %s has no ACTIVE %s '
+                             'grid either.' % (base.code, policy.product))
+        elif base_why:
+            base_note = ' ' + base_why
     if version is None:
         return _hold(
             models.ResolveHoldCategory.VERSION,
             'No ACTIVE %s grid version for slab %s on-or-before %s '
             '(DRAFT/ARCHIVED grids are never resolved against; another '
-            'slab\'s grid is never borrowed).'
-            % (policy.product, slab.code, as_of), applied=applied)
+            'slab\'s grid is never borrowed).%s'
+            % (policy.product, slab.code, as_of, base_note),
+            applied=applied)
     applied['version'] = {
         'id': version.pk,
         'effective_month': version.effective_month.isoformat()}

@@ -494,6 +494,13 @@ VOLUME_BOOKS = SLAB_BOOKS + (VOLUME_BOOK_HEALTH, VOLUME_BOOK_LINES)
 VOLUME_SLAB = {'code': 'VOL_85', 'label': 'Volume partners (85%)',
                'slab_pct': '85', 'is_volume': True, 'ordering': 3}
 
+# D-105 (Pooja, 2026-12-16): "all Travel, SME, Life rates will be as per
+# the 85% for SAAS ... Only change was in Health (fresh), Motor". The grid
+# type a volume grid type reads Life, SME and Travel from when it has no
+# grid of its own for the month: TYPE_2, the 85% (SaaS) book. Read by
+# volume_slabs.base_grid_slab, which refuses a base whose share differs.
+BASE_SLAB_CODES = {VOLUME_SLAB['code']: 'TYPE_2'}
+
 # `keeps_shared_tables`: a volume file may not change a list or a band
 # the standard grids also read (grid_month_load refuses the draft).
 VOLUME_SHAPE_HEALTH = {

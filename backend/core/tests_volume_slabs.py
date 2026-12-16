@@ -289,8 +289,12 @@ class ConditionTests(Month):
              volume_slabs.COND_FRESH_MIX: volume_slabs.MET})
         self.assertEqual(self.line().paid, Slab.L2)
 
-    def test_a_missed_book_share_holds_it_is_not_guessed_down(self):
-        """The books do not say what a partner under 20% is paid."""
+    def test_a_missed_book_share_reads_no_commitment(self):
+        """D-105: a partner under 20% is paid the No Commitment column."""
+        # RECALIBRATED s117 (D-105, Pooja 2026-12-16): was
+        # test_a_missed_book_share_holds_it_is_not_guessed_down, which held
+        # because nobody had said what a miss pays. She has; the hold for an
+        # UNMEASURABLE share is kept below (test_an_unmeasurable_share_...).
         self.add('250000')                        # health
         self.add('50000', insurer='Road Motor', product=M)   # 16.7% motor
         pos = self.pos()
@@ -298,11 +302,35 @@ class ConditionTests(Month):
                          volume_slabs.NOT_MET)
         line = self.line()
         self.assertEqual(line.earned, Slab.L2)
-        self.assertIsNone(line.paid)
-        self.assertIn('does not say what is paid', line.paid_reason)
+        self.assertEqual(line.paid, Slab.NONE)
+        self.assertIn('read at No commitment', line.paid_reason)
         self.assertIn('Motor share of the book', line.paid_reason)
-        # ... and that is true of a line that earned nothing too.
-        self.assertIsNone(self.line('Road Motor', M).paid)
+        # ... and a line that earned nothing is read there too, with why.
+        motor = self.line('Road Motor', M)
+        self.assertEqual(motor.paid, Slab.NONE)
+        self.assertIn('Motor share of the book', motor.paid_reason)
+
+    def test_a_missed_health_share_takes_the_uplift_from_every_line(self):
+        """The share is the partner's, not the line's: a health miss reads
+        the MOTOR line at No commitment too."""
+        self.add('100000')                                   # 10% health
+        self.add('900000', insurer='Road Motor', product=M)  # 90% motor
+        self.assertEqual(
+            self.pos().condition(volume_slabs.COND_HEALTH_SHARE).status,
+            volume_slabs.NOT_MET)
+        motor = self.line('Road Motor', M)
+        self.assertEqual(motor.earned, Slab.L5)
+        self.assertEqual(motor.paid, Slab.NONE)
+        self.assertIn('Health share of the book', motor.paid_reason)
+
+    def test_an_unmeasurable_share_still_holds_not_no_commitment(self):
+        """Only a MISSED share reads No commitment; a share that cannot be
+        measured (Pocket set above 0) still holds the line."""
+        volume_slabs.append_config(Key.POCKET_SHARE_MIN_PCT, '10', NOV)
+        self.add('250000')
+        self.add('50000', insurer='Road Motor', product=M)   # motor missed
+        self.assertIsNone(self.line().paid)
+        self.assertIn('Pocket', self.line().paid_reason)
 
     def test_the_share_is_of_the_whole_book_every_product(self):
         self.add('250000')
@@ -313,7 +341,7 @@ class ConditionTests(Month):
         self.assertEqual(pos.total_book, Decimal('1400000'))
         self.assertEqual(pos.condition(volume_slabs.COND_HEALTH_SHARE).status,
                          volume_slabs.NOT_MET)
-        self.assertIsNone(self.line().paid)
+        self.assertEqual(self.line().paid, Slab.NONE)
 
     def test_exactly_the_share_asked_is_met(self):
         self.add('200000')
@@ -346,17 +374,47 @@ class ConditionTests(Month):
         # Motor carries no fresh mix: its line is untouched.
         self.assertEqual(self.line('Road Motor', M).paid, Slab.L5)
 
-    def test_fresh_mix_that_reads_two_ways_holds(self):
-        """Whole health book 65% fresh; this insurer alone 25%."""
+    def test_fresh_mix_is_the_whole_health_book_not_one_insurer(self):
+        """D-105. Whole health book 65% fresh; this insurer alone 25%: the
+        book's reading stands, so the insurer keeps its slab."""
+        # RECALIBRATED s117 (D-105): was test_fresh_mix_that_reads_two_ways_
+        # holds. The mix is now the whole health book only; the hold for a
+        # mix that cannot be settled is kept in
+        # test_a_book_mix_that_cannot_be_settled_holds.
         self.add('900000', insurer='Road Motor', product=M)
         self.add('250000', insurer='Acme Health')
         self.add('750000', insurer='Acme Health', plan_type='Renewal')
         self.add('1600000', insurer='Beta Health')
         acme = self.line('Acme Health')
         self.assertEqual(acme.earned, Slab.L2)
+        self.assertEqual(acme.mix, volume_slabs.MET)
+        self.assertEqual(acme.paid, Slab.L2)
+        self.assertEqual(self.line('Beta Health').paid, Slab.L10)
+
+    def test_a_book_under_the_mix_reads_every_health_line_at_none(self):
+        """The other way round: Beta alone is 100% fresh, but the whole
+        health book is 25%, so Beta's uplift goes too."""
+        self.add('3000000', insurer='Road Motor', product=M)
+        self.add('500000', insurer='Beta Health')
+        self.add('1500000', insurer='Acme Health', plan_type='Renewal')
+        beta = self.line('Beta Health')
+        self.assertEqual(beta.earned, Slab.L5)
+        self.assertEqual(beta.mix, volume_slabs.NOT_MET)
+        self.assertEqual(beta.paid, Slab.NONE)
+        self.assertIn('Health book', beta.paid_reason)
+
+    def test_a_book_mix_that_cannot_be_settled_holds(self):
+        """Unsure premium that straddles the 30% on the whole book holds:
+        never read at either side."""
+        self.add('3000000', insurer='Road Motor', product=M)
+        self.add('250000', insurer='Acme Health')
+        self.add('150000', insurer='Beta Health', plan_type='Top Up')
+        self.add('600000', insurer='Beta Health', plan_type='Renewal')
+        acme = self.line('Acme Health')
+        self.assertEqual(acme.earned, Slab.L2)
         self.assertEqual(acme.mix, volume_slabs.UNKNOWN)
         self.assertIsNone(acme.paid)
-        self.assertEqual(self.line('Beta Health').paid, Slab.L10)
+        self.assertIn('cannot be settled', acme.paid_reason)
 
     def test_no_commitment_earned_is_read_there_whatever_the_mix(self):
         self.add('900000', insurer='Road Motor', product=M)
@@ -364,7 +422,7 @@ class ConditionTests(Month):
         self.add('700000', insurer='Acme Health', plan_type='Renewal')
         self.add('900000', insurer='Beta Health')
         acme = self.line('Acme Health')
-        self.assertEqual(acme.mix, volume_slabs.UNKNOWN)
+        self.assertEqual(acme.mix, volume_slabs.MET)
         self.assertEqual(acme.paid, Slab.NONE)
 
     def test_exactly_the_fresh_mix_asked_is_met(self):
@@ -428,11 +486,14 @@ class ResolverTests(Month):
         self.assertTrue(result.is_hold, result)
         self.assertIn('Volume slab settings are not set', result.hold_reason)
 
-    def test_a_missed_book_share_holds_the_fresh_policy(self):
+    def test_a_missed_book_share_prices_at_no_commitment(self):
+        # RECALIBRATED s117 (D-105): was
+        # test_a_missed_book_share_holds_the_fresh_policy.
         policy = self.add('250000')          # no motor at all
         result = self.resolve(policy)
-        self.assertTrue(result.is_hold, result)
-        self.assertIn('Motor share of the book', result.hold_reason)
+        self.assertFalse(result.is_hold, result)
+        self.assertEqual(result.rate, Decimal('29'))
+        self.assertIn('Motor share of the book', repr(result.applied_rules))
 
     def test_a_straddling_month_holds_the_fresh_policy(self):
         self.balanced_book()
@@ -489,6 +550,103 @@ class ResolverTests(Month):
         policy = self.add('250000')
         result = self.resolve(policy)
         self.assertTrue(result.is_hold, result)
+
+
+SME = models.ProductLine.SME
+TRAVEL = models.ProductLine.TRAVEL
+
+
+class BaseGridTests(Month):
+    """D-105: Life, SME and Travel of a volume partner are paid on the 85%
+    grid (TYPE_2) when the volume grid type has no grid of its own."""
+    def setUp(self):
+        super().setUp()
+        seed_config(month=OCT)
+        self.base = models.PartnerSlab.objects.create(
+            code='TYPE_2', label='SaaS 85', slab_pct=Decimal('85'))
+        self.base_sme = make_version(product=SME, slab=self.base, month=OCT)
+        make_cell(self.base_sme, {}, '20')
+
+    def resolve(self, policy):
+        return rate_resolver.resolve_rate(policy)
+
+    def test_sme_with_no_volume_grid_is_read_on_the_85_grid(self):
+        policy = self.add('50000', insurer='Shop Cover', product=SME)
+        result = self.resolve(policy)
+        self.assertFalse(result.is_hold, result)
+        self.assertEqual(result.rate, Decimal('20'))
+        self.assertEqual(result.applied_rules['grid_from']['slab'], 'TYPE_2')
+        self.assertEqual(result.applied_rules['version']['id'],
+                         self.base_sme.pk)
+        self.assertEqual(result.applied_rules['slab'], 'VOL_85')
+
+    def test_travel_and_life_fall_back_too(self):
+        for product, rate in ((TRAVEL, '30'), (LIFE, '40')):
+            make_cell(make_version(product=product, slab=self.base,
+                                   month=OCT), {}, rate)
+            policy = self.add('10000', insurer='Any', product=product)
+            result = self.resolve(policy)
+            self.assertFalse(result.is_hold, result)
+            self.assertEqual(result.rate, Decimal(rate))
+
+    def test_a_volume_grid_of_its_own_wins(self):
+        make_cell(make_version(product=SME, slab=self.slab, month=NOV),
+                  {}, '25')
+        policy = self.add('50000', insurer='Shop Cover', product=SME)
+        result = self.resolve(policy)
+        self.assertEqual(result.rate, Decimal('25'))
+        self.assertNotIn('grid_from', result.applied_rules)
+
+    def test_health_and_motor_never_fall_back(self):
+        for product in (H, M):
+            make_cell(make_version(product=product, slab=self.base,
+                                   month=OCT), {}, '18')
+            policy = self.add('250000', insurer='Any', product=product)
+            result = self.resolve(policy)
+            self.assertTrue(result.is_hold, result)
+            self.assertEqual(result.hold_category, HC.VERSION)
+            self.assertNotIn('grid_from', result.applied_rules)
+
+    def test_a_base_paying_another_share_holds(self):
+        self.base.slab_pct = Decimal('70')
+        self.base.save()
+        result = self.resolve(self.add('50000', product=SME))
+        self.assertTrue(result.is_hold, result)
+        self.assertIn('must be the same share', result.hold_reason)
+
+    def test_a_missing_or_deactivated_or_volume_base_holds(self):
+        policy = self.add('50000', product=SME)
+        self.base.is_active = False
+        self.base.save()
+        self.assertIn('deactivated', self.resolve(policy).hold_reason)
+        self.base.is_active = True
+        self.base.is_volume = True
+        self.base.save()
+        self.assertIn('itself a volume', self.resolve(policy).hold_reason)
+        models.RateGridCell.objects.all().delete()
+        models.RateGridVersion.objects.all().delete()
+        self.base.delete()
+        self.assertIn('does not exist', self.resolve(policy).hold_reason)
+
+    def test_a_base_with_no_grid_for_the_product_holds_naming_it(self):
+        result = self.resolve(self.add('10000', product=TRAVEL))
+        self.assertTrue(result.is_hold, result)
+        self.assertIn('base grid type TYPE_2 has no ACTIVE TRAVEL',
+                      result.hold_reason)
+
+    def test_a_plain_partner_never_borrows(self):
+        """The fallback belongs to the volume grid type only: a plain
+        slab with no SME grid holds as before."""
+        other = make_partner('Plain partner', plain_slab())
+        result = self.resolve(self.add('50000', product=SME, partner=other))
+        self.assertTrue(result.is_hold, result)
+        self.assertNotIn('grid_from', result.applied_rules)
+        self.assertNotIn('base grid', result.hold_reason)
+
+    def test_the_declared_base_is_the_85_book(self):
+        from core import grid_slab_specs
+        self.assertEqual(grid_slab_specs.BASE_SLAB_CODES,
+                         {grid_slab_specs.VOLUME_SLAB['code']: 'TYPE_2'})
 
 
 class ScreenReadTests(Month):
