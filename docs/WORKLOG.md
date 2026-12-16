@@ -1370,6 +1370,8 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   payout holds, then Send for approval on the sheet; the drawer gets
   both buttons in the next update), no asks
   (`correspondence/2026-12-16-mail-pooja-release-hold-reply-DRAFT.md`).
+  The pull note to Srinivas was UPDATED (not sent) for e498cde: today's
+  update needs the front end rebuilt even after yesterday's.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -4210,6 +4212,15 @@ their recalibration into the same commit.>
   (MySQL 8.1): completed, success (05:14-05:19 UTC). Production needs a
   pull and a restart only (backend files; no migrate, no front end
   rebuild).
+  2026-12-16 (REL-DRAWER-1) on Tanish's "Yes, push both": origin
+  612109a..fbbdf1e. Their head still 6957fae. main merged into
+  `mysql-copy` (9cc3040; full gate 12/0). No migration, no new package.
+  The copy (637 files) as ONE commit on 6957fae: 6 files (views.py, its
+  test file, four front end files, one new), nothing deleted; 3,598
+  tests pass from that exact tree on SQLite. Pushed 6957fae..e498cde,
+  read back e498cde. Their test workflow on e498cde: completed, success
+  (10:13-10:18 UTC). Production needs a pull, the front end rebuilt and
+  a restart.
 - XLS-XLSB-1 (P1, opened 2026-11-20): Concord refuses old binary .xls and
   .xlsb statement files by design (`misfile.py`); Go Digit (.xlsb), Shriram
   and Manipal Cigna (.xls) send them. It has stopped the client three times
@@ -4895,6 +4906,13 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-16 (s117) - REL-DRAWER-1 delivered to origin and their repository
+
+On Tanish's "Yes, push both". origin 612109a..fbbdf1e; their repository
+6957fae..e498cde, a fast-forward, read back; their MySQL test run on
+e498cde passed. Detail in CLIENT-FORK-1. The Srinivas pull note updated
+(front end rebuild now needed). Nothing sent by the platform.
 
 ### 2026-12-16 (s117) - Release hold and Send for approval on the payout drawer (REL-DRAWER-1)
 

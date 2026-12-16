@@ -1,8 +1,9 @@
 # WhatsApp to Srinivas - pull the volume rules update (DRAFT)
 
 Status: DRAFT, NOT SENT. Drafted by Claude 2026-12-16 on Tanish's "Yes,
-draft it". Sending is Tanish's own act. The push it describes is done
-(their repository 6957fae, MySQL test run passed). No new question in
+draft it". UPDATED the same day for the second push (e498cde, the
+payout drawer change). Sending is Tanish's own act. Both pushes are done
+(their repository 6957fae then e498cde, MySQL test runs passed). No new question in
 it; the XLNC line repeats the three items of the 14 Dec mail, which
 Pooja also tagged him on today.
 
@@ -15,13 +16,20 @@ Srinivas, new code is on the repository (main). To take it:
 3. rebuild the front end
 4. restart the server
 
-If you already took yesterday's update, only 1 and 4 are needed. No new packages.
+If you already took yesterday's update, skip step 2 but still do 1, 3 and 4 (today's update changes the front end). No new packages.
 
-It brings the volume grid rules Pooja confirmed today: a partner under the 20% share is paid the No Commitment rate, the 30:70 mix is checked on the partner's whole health business, and Life, SME and Travel stay on the 85% grid.
+It brings two things:
+- The volume grid rules Pooja confirmed today: a partner under the 20% share is paid the No Commitment rate, the 30:70 mix is checked on the partner's whole health business, and Life, SME and Travel stay on the 85% grid.
+- On Master Payout, a policy held at reconciliation now has Release hold and Send for approval on the policy itself (what Pooja could not find today).
 
 For XLNC we still need the team list Excel (member code, name, reports-to code), the policy file column with the seller code, and one worked sheet of about 10 policies.
 
 ## Notes (not part of the message)
+
+- e498cde = one commit on 6957fae: views.py, its test file and four
+  front end files (one new). No migration, no new package. Front end
+  rebuild needed. 3,598 tests passed from that exact tree on SQLite;
+  their MySQL run on e498cde: success (10:13-10:18 UTC).
 
 - Their head 6957fae = one commit on c177805: five backend files and the
   README date. No migration, no front end change, no new package. So if
