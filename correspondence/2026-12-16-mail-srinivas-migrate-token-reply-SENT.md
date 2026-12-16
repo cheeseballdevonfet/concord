@@ -1,6 +1,6 @@
 # Reply to Srinivas on "deployed on production" (migrate, token)
 
-Status: DRAFT, NOT SENT. Reply-all on his 5:05 pm mail. No asks.
+Status: SENT 2026-12-16 by Tanish (his word: "mail sent"). Reply-all on his 5:05 pm mail. No asks.
 
 ask_check: run 2026-12-16, exit 2 - no numbered asks (none intended).
 

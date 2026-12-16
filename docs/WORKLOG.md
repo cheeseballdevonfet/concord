@@ -1378,10 +1378,12 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   migrate failed (ran from the repository root, manage.py is in
   backend/); asks where BEYOND_API_TOKEN is set
   (`correspondence/2026-12-16-srinivas-mail-deployed-migrate-token-RAW.md`).
-  DRAFTED, not sent: the reply (cd backend, run as the app's user so
-  DATABASE_URL is kept; the token is an environment variable, never a
-  file inside public_html), no asks
-  (`correspondence/2026-12-16-mail-srinivas-migrate-token-reply-DRAFT.md`).
+  SENT 2026-12-16 by Tanish ("mail sent"): the reply (cd backend, run
+  as the app's user so DATABASE_URL is kept; the token is an environment
+  variable, never a file inside public_html), no asks
+  (`correspondence/2026-12-16-mail-srinivas-migrate-token-reply-SENT.md`).
+  NOW-AWAITING: Srinivas re-running migrate from backend/ and setting
+  BEYOND_API_TOKEN.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
