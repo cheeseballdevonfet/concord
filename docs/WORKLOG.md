@@ -1355,8 +1355,8 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   NOW-AWAITING: Srinivas (pull + migrate, XLNC team list, seller code
   column, worked sheet); Pooja (segment, once the reply goes).
   OWED BY US: the policy file Excel. The three volume build changes of
-  D-105 were BUILT the same day (VOLUME-RULES-1), not yet pushed to
-  their repository.
+  D-105 were BUILT the same day (VOLUME-RULES-1) and pushed to their
+  repository (6957fae); production waits on Srinivas's pull.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -4187,6 +4187,16 @@ their recalibration into the same commit.>
   c177805. Their test workflow on c177805 (MySQL 8.1): completed,
   success (06:51-06:57 UTC). Production needs a pull, `migrate`, the
   front end rebuilt and a restart.
+  2026-12-16 (VOLUME-RULES-1, D-105) on Tanish's "Yes, push both": their
+  head was still c177805. main (842bd27) merged into `mysql-copy`
+  (8d2d4a5; full gate 12/0). No migration, no new package. The copy (636
+  files) as ONE commit on c177805: 6 files changed (README date and five
+  backend files), nothing new, nothing deleted; 3,593 tests pass from
+  that exact tree on SQLite (48 skipped: no client files there). Pushed
+  c177805..6957fae, read back 6957fae. Their test workflow on 6957fae
+  (MySQL 8.1): completed, success (05:14-05:19 UTC). Production needs a
+  pull and a restart only (backend files; no migrate, no front end
+  rebuild).
 - XLS-XLSB-1 (P1, opened 2026-11-20): Concord refuses old binary .xls and
   .xlsb statement files by design (`misfile.py`); Go Digit (.xlsb), Shriram
   and Manipal Cigna (.xls) send them. It has stopped the client three times
@@ -4872,6 +4882,14 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-16 (s117) - Volume rules delivered to origin and their repository
+
+On Tanish's "Yes, push both". origin main 01edb75..842bd27. Their
+repository c177805..6957fae, a fast-forward, read back; their MySQL
+test run on 6957fae passed. Detail in CLIENT-FORK-1. Production changes
+when Srinivas pulls and restarts (no migrate, no front end rebuild).
+Nothing sent by the platform; no note to Srinivas drafted.
 
 ### 2026-12-16 (s117) - Pooja's volume answers built (VOLUME-RULES-1)
 
