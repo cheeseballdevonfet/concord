@@ -1373,6 +1373,15 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   (`correspondence/2026-12-16-mail-pooja-release-hold-reply-SENT.md`).
   NOW-AWAITING: Srinivas pulling e498cde (pull, front end rebuild,
   restart; migrate only if c177805 was never taken).
+- 2026-12-16 5:05 pm - RECEIVED (mail, screenshot): Srinivas to Tanish,
+  cc Pooja, Rashi, Deepak - "Updated on deployed on production";
+  migrate failed (ran from the repository root, manage.py is in
+  backend/); asks where BEYOND_API_TOKEN is set
+  (`correspondence/2026-12-16-srinivas-mail-deployed-migrate-token-RAW.md`).
+  DRAFTED, not sent: the reply (cd backend, run as the app's user so
+  DATABASE_URL is kept; the token is an environment variable, never a
+  file inside public_html), no asks
+  (`correspondence/2026-12-16-mail-srinivas-migrate-token-reply-DRAFT.md`).
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
