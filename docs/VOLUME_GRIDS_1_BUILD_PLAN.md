@@ -74,11 +74,11 @@ Anything unanswered holds the policy with the reason; nothing is guessed.
 | Held | Until |
 |------|-------|
 | Every volume partner's fresh health and motor policy | the seven settings are set (Pocket share is 0, D-101) |
-| A partner under the health or motor share | she says what is paid then (round 3, ask 1) |
-| A health line whose two mix readings disagree | she says which reading (round 3, ask 2) |
+| A partner under the health or motor share | ANSWERED 2026-12-16 (D-105): paid No Commitment. Holds until that is built |
+| A health line whose two mix readings disagree | ANSWERED 2026-12-16 (D-105): the whole health book in the month. Holds until the per-insurer reading is dropped |
 | A line with a policy not settled as fresh, when it could change the slab | the plan type is corrected |
 | A volume partner's fresh Personal Accident policy | a volume book shows a cell for it (G13, ours). The rate is settled: 15% (her 2026-07-10 answer) |
-| A volume partner's SME or Travel policy | she says whether the 85% rates stay (round 3, ask 3; G14) |
+| A volume partner's SME or Travel policy | ANSWERED 2026-12-16 (D-105): the 85% grid. Holds until that fallback is built (G14) |
 | Fresh below 10 lakh on the SBI / New India / United line | never read: two rows say "SI 10L and above", the third already covers below 10 lakh |
 | A policy of SBI, New India, United or Chola (health); Reliance, United or Chola (motor) | the insurer has a name in the master and a declared pair |
 | Activating the volume grids on their server | Rashi approved 2026-12-15 (D-104); waits on Srinivas's pull; theirs to press (D-103) |
@@ -156,9 +156,9 @@ business of Rs 2 lakh per segment, per insurer, per month.
 | G8 | CORRECTED 2026-12-14 (D-100): the second Tata AIG and Niva Bupa rows are HIDDEN rows. As the sheet shows, each sits in one row: Tata AIG renewal 12%, Niva Bupa 13% (10% below 10 lakh). CONFIRMED 2026-12-14 (D-102): "okay give as it shows" | Pooja |
 | G9 | CORRECTED 2026-12-14 (D-100): the 27% sits in a Fresh column the 85% volume health sheet does not show. Fresh is the slab book (23.2%); it is not the 70% grid (22.0%). CONFIRMED 2026-12-14 (D-102): "go as per the grid shows. 23.2" | Pooja |
 | G10 | BimaFirst grid: what the dates in its Age column mean. ANSWERED 2026-12-14 (D-102): vehicle age, 1 to 10 years and 1 to 3 years. The basis half is CLOSED, ours: car comprehensive is paid on OD - the vehicle matrix wins over a grid note (D-03, her 2026-07-11 answer 1.3), so its note 2 does not move it | Pooja |
-| G11 | BimaFirst grid. Re-read 2026-12-15: seating IS on the policy (passenger count); vehicle age and fuel type are not. It also waits on: what is paid when the Rs 2 lakh minimum is missed, what a "segment" is, what a policy off the grid is paid, which insurer "General Central" is, and which Niva Bupa plans are 3.0 / 2.0. Six asks drafted, not sent: `correspondence/2026-12-15-whatsapp-pooja-bimafirst-grid-asks-DRAFT.md`. Nothing built | Pooja |
+| G11 | BimaFirst grid. Re-read 2026-12-15: seating IS on the policy (passenger count); vehicle age and fuel type are not. ANSWERED 2026-12-16 (D-106) except the segment: minimum missed and off the grid pay the 85% grid; vehicle age and fuel type are added to the policy file (we owe her the Excel); "General Central" is Generali Central; Niva Bupa 3.0 / 2.0 is in the plan name. What a "segment" is: she asked us to explain; reply drafted (`correspondence/2026-12-16-mail-pooja-reply-segment-meeting-DRAFT.md`). Nothing built | Pooja |
 | G13 | Personal Accident FRESH for a volume partner: the slab book has no PA row and the volume health sheet hides its Fresh column (PA renewal 12% is shown). The RATE is settled, 15% (her 2026-07-10 answer, "all PA cases are handled as Fresh(15% and renewal 12%)") - not asked again. Open: no shown cell to load it from, and the loader refuses a hidden one; the policy holds until the file shows it | Ours |
-| G14 | SME and Travel for a volume partner: their sheets are hidden in the all-lines volume book, which shows Life only. ASKED in round 3, ask 3 (drafted, not sent) | Pooja |
+| G14 | SME and Travel for a volume partner: their sheets are hidden in the all-lines volume book, which shows Life only. ANSWERED 2026-12-16 (D-105): SME, Travel and Life are paid on the 85% grid | Pooja |
 | G12 | A health slab row names several insurers ("Manipal Cigna, Iffco Tokio, Tata AIG, Raheja"): is the commitment met with each insurer alone or with the row together. ANSWERED 2026-12-14 (D-100): separately, as built | Pooja |
 
 G1 to G5 are back (D-97). G8, G9, G10 and G12 are the second round,

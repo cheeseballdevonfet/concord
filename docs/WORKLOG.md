@@ -1341,6 +1341,21 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   NOW-AWAITING (2026-12-15): Srinivas (pull + migrate, XLNC team list,
   seller code column, worked sheet); Pooja (asks 2 to 10 of the
   consolidated mail). Rashi's approval ARRIVED 2026-12-15 (D-104).
+- 2026-12-16 9:53 - RECEIVED: Pooja's mail answering asks 2 to 10 of
+  the consolidated mail, except 6 (segment), which she asks us to
+  explain; she asks for a meeting (our reading: on Team Split) and for
+  an Excel of the policy file with all needed columns; she tags
+  Srinivas to help with the XLNC items
+  (`correspondence/2026-12-16-pooja-mail-volume-bimafirst-answers-RAW.md`,
+  D-105, D-106, eight index rows).
+  DRAFTED, not sent: the reply-all (mix month stated back, segment
+  explained and asked, the Excel promised, a meeting offered with the
+  time left blank), ask_check stamped
+  (`correspondence/2026-12-16-mail-pooja-reply-segment-meeting-DRAFT.md`).
+  NOW-AWAITING: Srinivas (pull + migrate, XLNC team list, seller code
+  column, worked sheet); Pooja (segment, once the reply goes).
+  OWED BY US: the policy file Excel; the three volume build changes of
+  D-105.
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -4856,6 +4871,23 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-16 (s117) - Pooja answered the grid asks; reply drafted
+
+Her mail of 9:53 am logged
+(`correspondence/2026-12-16-pooja-mail-volume-bimafirst-answers-RAW.md`).
+Volume grids (D-105): a partner under the 20% share is paid No
+Commitment; the 30:70 mix is the partner's whole health book (the
+grid's notes do not put it per insurer, read first-hand; "week" read as
+month); SME, Travel and Life stay on the 85% grid. BimaFirst (D-106):
+minimum missed and off-grid both pay the 85% grid; two columns (vehicle
+age, fuel type) are added to the policy file; "General Central" is
+Generali Central; Niva Bupa 3.0 / 2.0 is in the plan name. Segment not
+answered: she asked us to explain. Reply-all drafted, not sent, one ask
+(segment), ask_check stamped. Eight index rows. No code changed.
+Owed by us: the three volume build changes (each replaces a hold; seam
+(a) sign-off first) and the policy file Excel. She also asks for a
+meeting; Tanish to set the time.
 
 ### 2026-12-15 (s116) - GitHub ship gate timed out; CI now runs the suite in parallel
 
