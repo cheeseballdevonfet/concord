@@ -6570,3 +6570,50 @@ still holds. (3) a wrong base would pay a wrong rate, so the base must be
 active, non-volume and the same share as the volume grid type or the
 policy holds; health and motor never fall back, so a missing volume grid
 cannot be priced at the 85% rate.
+
+## 2026-12-16 (s117) - REL-DRAWER-1: a reconciliation hold could not be released from the record drawer
+
+FILES: backend/core/views.py, backend/core/tests_api_payouts.py, frontend/src/api/types.ts, frontend/src/screens/master-payout/PayoutDrawer.tsx, frontend/src/screens/master-payout/ReleaseHoldDialog.tsx, frontend/src/screens/master-payout/MasterPayout.tsx
+
+TOUCHED: Pooja (Admin, production) opened a record held for out>=in
+in the Master Payout drawer and found no release and no approve. The
+release existed only on the Reconcile hold queue; sending for approval
+only as a bulk tick on the sheet. The drawer payload now carries
+`recon_release` ({item_id} when the latest reconciliation item is OPEN
+and recon.can_release(user)) and `can_send_for_approval` (CALCULATED,
+not in the chain, approvals.can_act at the first step). The drawer
+offers "Release hold" (dialog, optional note) and "Send for approval",
+calling the EXISTING audited endpoints; the sheet re-reads in place.
+No figure, rate, hold rule or role list changes. Engine untouched.
+
+1. THE GENERAL RULE. Where a hold is shown, the way out that this user
+is allowed to take is shown with it; a user who may not sees no button.
+
+2. ADJACENT INPUTS (DrawerReleaseAndSendTests, measured):
+
+| Case | recon_release | can_send_for_approval |
+|---|---|---|
+| OPEN mismatch, Admin | {item_id} | true |
+| OPEN mismatch, Finance | {item_id} | false (first step is Operations) |
+| OPEN mismatch, Operations | null | true |
+| OPEN mismatch, Viewer | null | false |
+| Released item, Admin | null | true |
+| Never reconciled, Admin | null | - |
+| Calc HOLD record, Admin | - | false |
+| After send, Admin | - | false (in the chain) |
+
+3. THE SAME VALUE ELSEWHERE. Release gate: recon.can_release, the one
+the release POST and the hold queue's role check use. Send gate:
+approvals.can_act on APPROVAL_CHAIN[0], as the sheet's can_submit and
+approvals.enqueue. "Open" is hold_state OPEN on the latest item
+(payouts.latest_reconciliation), as display_status and ChainView read
+it. Nothing is redeclared.
+
+4. SURVIVES REGENERATION. The flags are derived per request from stored
+state; a re-reconcile that re-opens the hold re-offers the button.
+
+5. IF I AM WRONG, DOES IT HOLD OR DOES IT PAY? A wrong flag only shows or
+hides a button. Both POSTs re-check role and state on the server and
+refuse loudly; a release still needs a human click and is audited. It
+moves no money by itself: the record still needs the full approval
+chain before any payout.

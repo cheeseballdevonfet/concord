@@ -16,6 +16,7 @@ import { CancellationDialog } from './CancellationDialog';
 import { HoldConfirmDialog } from './HoldConfirmDialog';
 import { PremiumCorrectionDialog } from './PremiumCorrectionDialog';
 import { PayoutUnlinkDialog } from './PayoutUnlinkDialog';
+import { ReleaseHoldDialog } from './ReleaseHoldDialog';
 import { openOptions, recordedLines } from './holdConfirmLogic';
 import { payoutStatusMeta } from './statusMeta';
 import { blockedActionNotes } from './blockedActions';
@@ -190,12 +191,80 @@ export function PayoutDrawer({ open, detail, loading, error, gstPct, cycle, onCl
       });
   }, [d, onHoldConfirmed]);
 
+  // REL-DRAWER-1: an open reconciliation hold (e.g. out>=in) is released
+  // HERE, where it is read - the same audited act as the Reconcile hold
+  // queue - and a ready record is sent for approval from here too.
+  const [releaseOpen, setReleaseOpen] = useState(false);
+  const [releaseBusy, setReleaseBusy] = useState(false);
+  const [releaseError, setReleaseError] = useState<string | null>(null);
+  const [sendBusy, setSendBusy] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+  useEffect(() => {
+    setReleaseOpen(false);
+    setReleaseError(null);
+    setSendError(null);
+  }, [recordId]);
+  const release = d?.recon_release ?? null;
+  const canSend = !!d?.can_send_for_approval;
+
+  const submitRelease = useCallback((note: string) => {
+    if (!d || !release) return;
+    setReleaseBusy(true);
+    setReleaseError(null);
+    api.releaseHold(release.item_id, note)
+      .then(() => {
+        setReleaseBusy(false);
+        setReleaseOpen(false);
+        const msg = `Hold released on ${d.policy_no}. It can now be sent `
+          + 'for approval.';
+        setDoneMessage(msg);
+        onHoldConfirmed?.(d.id, msg);
+      })
+      .catch((e) => {
+        setReleaseBusy(false);
+        setReleaseError(e instanceof ApiError ? e.message
+          : 'The hold was not released. Try again.');
+      });
+  }, [d, release, onHoldConfirmed]);
+
+  const sendForApproval = useCallback(() => {
+    if (!d) return;
+    setSendBusy(true);
+    setSendError(null);
+    api.submitApproval(d.id)
+      .then(() => {
+        setSendBusy(false);
+        const msg = `${d.policy_no} sent for approval.`;
+        setDoneMessage(msg);
+        onHoldConfirmed?.(d.id, msg);
+      })
+      .catch((e) => {
+        setSendBusy(false);
+        setSendError(e instanceof ApiError ? e.message
+          : 'The record was not sent. Try again.');
+      });
+  }, [d, onHoldConfirmed]);
+
   const holdOptions = openOptions(d?.hold_confirm, doneKinds);
   const holdRecorded = recordedLines(d?.hold_confirm, doneMessage);
 
   const actions = (inChain || canRecord || holdOptions.length > 0
-    || canCorrectPremium || canUnlink) ? (
+    || canCorrectPremium || canUnlink || release || canSend) ? (
     <>
+      {release ? (
+        <button type="button" className="btn btn-primary"
+          onClick={() => { setReleaseError(null); setReleaseOpen(true); }}
+          title="Clear the reconciliation hold so this record can be paid">
+          Release hold
+        </button>
+      ) : null}
+      {canSend && !release ? (
+        <button type="button" className="btn btn-primary" disabled={sendBusy}
+          onClick={sendForApproval}
+          title="Send this record into the approval chain">
+          {sendBusy ? 'Sending' + G.ellipsis : 'Send for approval'}
+        </button>
+      ) : null}
       {inChain ? (
         <Link to="/approvals" className="btn btn-primary" onClick={onClose}>
           Review in Approvals <span aria-hidden="true">{G.neArrow}</span>
@@ -273,6 +342,9 @@ export function PayoutDrawer({ open, detail, loading, error, gstPct, cycle, onCl
               </div>
             ))}
             <ProvenanceNotes detail={d} />
+            {sendError ? (
+              <div className="mp-blocked-note" role="alert">{sendError}</div>
+            ) : null}
             <ReasonBanner detail={d} />
             <ChainView detail={d} gstPct={gstPct} />
             {blockedActionNotes(d).map((line) => (
@@ -311,6 +383,15 @@ export function PayoutDrawer({ open, detail, loading, error, gstPct, cycle, onCl
           error={unlinkError}
           onCancel={() => { setUnlinkOpen(false); setUnlinkError(null); }}
           onSubmit={submitUnlink}
+        />
+      ) : null}
+      {releaseOpen && d && release ? (
+        <ReleaseHoldDialog
+          detail={d}
+          busy={releaseBusy}
+          error={releaseError}
+          onCancel={() => { setReleaseOpen(false); setReleaseError(null); }}
+          onSubmit={submitRelease}
         />
       ) : null}
       {confirmOption && d ? (

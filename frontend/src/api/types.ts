@@ -313,6 +313,12 @@ export interface PayoutDetail extends PayoutRow {
   /** PAYOUT-UNLINK-SCREEN: whether this user may take the record out of
    *  the payout it is in, and why not right now (null when it may). */
   payout_unlink?: PayoutUnlinkOutlook;
+  /** REL-DRAWER-1: the open reconciliation hold THIS user may release from
+   *  the drawer (Finance / Admin), or null. */
+  recon_release?: { item_id: number } | null;
+  /** REL-DRAWER-1: whether THIS user may send this record for approval now
+   *  (CALCULATED, not in the chain, first-step role). */
+  can_send_for_approval?: boolean;
 }
 
 export interface PayoutUnlinkOutlook {

@@ -1360,6 +1360,16 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   OWED BY US: the policy file Excel. The three volume build changes of
   D-105 were BUILT the same day (VOLUME-RULES-1) and pushed to their
   repository (6957fae); production waits on Srinivas's pull.
+- 2026-12-16 12:50 pm (shared 3:15 pm) - RECEIVED (mail, screenshot):
+  Pooja to Tanish and Rashi on "Testing the Commission Cycle- live
+  data" - a record held for out>=in (we pay Rs 1,286.77, Zuno pays
+  Rs 727.20) shows no release or approve in the payout drawer. Tanish
+  replied 3:13 pm "I'll see what's the issue"
+  (`correspondence/2026-12-16-pooja-mail-release-zero-margin-hold-RAW.md`).
+  DRAFTED, not sent: the reply (release today from Reconcile > Pending
+  payout holds, then Send for approval on the sheet; the drawer gets
+  both buttons in the next update), no asks
+  (`correspondence/2026-12-16-mail-pooja-release-hold-reply-DRAFT.md`).
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 
@@ -4885,6 +4895,18 @@ their recalibration into the same commit.>
   Phase 2 (future): partner portal, direct payout/NEFT.
 
 ## 6. Session log (append-only, newest first)
+
+### 2026-12-16 (s117) - Release hold and Send for approval on the payout drawer (REL-DRAWER-1)
+
+Pooja (Admin) could not release a record held for out>=in from the
+Master Payout drawer: the release lived only on Reconcile's hold queue,
+and sending for approval only as a tick on the sheet. The drawer
+payload now carries `recon_release` and `can_send_for_approval`, and
+the drawer offers both acts through the existing audited endpoints;
+the sheet re-reads in place. No figure, rate, hold rule or role list
+changed. fix_proof: views.py proven red. Browser pass on a SYNTHETIC
+scratch database: release, then send, reached Operations check. Not
+pushed to their repository.
 
 ### 2026-12-16 (s117) - Volume rules delivered to origin and their repository
 

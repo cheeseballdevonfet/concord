@@ -1214,6 +1214,24 @@ class PayoutDetailView(APIView):
         # PAYOUT-UNLINK-SCREEN: whether this user may take the record out
         # of the payout it is in, and why not right now.
         data['payout_unlink'] = payout_unlink.outlook(record, request.user)
+        # REL-DRAWER-1: the drawer showed an open reconciliation hold
+        # with no way out - release lived only on the Reconcile hold
+        # queue. The same audited act (recon.release_hold, Finance /
+        # Admin) is now offered where the hold is read, and so is
+        # sending the record for approval (approvals.enqueue). Absent,
+        # never disabled, for a user who may not; the POSTs re-check.
+        item = payouts.latest_reconciliation(record)
+        data['recon_release'] = (
+            {'item_id': item.pk}
+            if item is not None
+            and item.hold_state == models.HoldState.OPEN
+            and recon.can_release(request.user) else None)
+        data['can_send_for_approval'] = bool(
+            record.status == models.CommissionStatus.CALCULATED
+            and not record.current_step
+            and getattr(request.user, 'is_authenticated', False)
+            and approvals.can_act(getattr(request.user, 'role', None),
+                                  models.APPROVAL_CHAIN[0]))
         return Response(data)
 
 

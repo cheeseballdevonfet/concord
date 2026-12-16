@@ -368,3 +368,85 @@ class RecoveryDrawerPayloadTests(APITestCase):
         # The record itself now reads HOLD with the cancellation as reason.
         self.assertEqual(d['display_status'], 'hold')
         self.assertIn('CANCELLED', d['hold_reason'])
+
+
+class DrawerReleaseAndSendTests(APITestCase):
+    """REL-DRAWER-1 (2026-12-16): a record held at reconciliation for
+    out>=in showed the hold in the drawer with no way out - Pooja (Admin)
+    found no release and no approve. The drawer payload now says which
+    reconciliation item THIS user may release, and whether THIS user may
+    send the record for approval. Fixtures are SYNTHETIC."""
+
+    def setUp(self):
+        self.partner = make_partner('Release Partner')
+        self.ins = make_insurer()
+        self.batch = models.IngestionBatch.objects.create(
+            cycle_month=JUL, source=models.PolicySource.UPLOAD)
+        self.run = models.ReconciliationRun.objects.create(cycle_month=JUL)
+        self.admin = models.User.objects.create_user(
+            username='rel-admin', password='x', role=models.Role.ADMIN)
+        self.fin = models.User.objects.create_user(
+            username='rel-fin', password='x', role=models.Role.FINANCE)
+        self.ops = models.User.objects.create_user(
+            username='rel-ops', password='x', role=models.Role.OPERATIONS)
+        self.viewer = models.User.objects.create_user(
+            username='rel-viewer', password='x', role=models.Role.VIEWER)
+
+    def _held(self, no):
+        rec = make_calc_record(make_policy(
+            self.partner, self.ins, policy_no=no, net_premium='3636.00',
+            batch=self.batch), net_payable='1286.77')
+        item = make_item(rec, self.run, models.MatchResult.MISMATCH,
+                         hold_state=models.HoldState.OPEN, payout_hold=True,
+                         incoming='727.20')
+        return rec, item
+
+    def _get(self, user, rec):
+        self.client.force_authenticate(user)
+        return self.client.get('/api/payouts/%d/' % rec.id).data
+
+    def test_an_open_hold_names_the_item_admin_and_finance_may_release(self):
+        rec, item = self._held('REL-1')
+        self.assertEqual(self._get(self.admin, rec)['recon_release'],
+                         {'item_id': item.pk})
+        self.assertEqual(self._get(self.fin, rec)['recon_release'],
+                         {'item_id': item.pk})
+
+    def test_operations_and_viewer_are_not_offered_the_release(self):
+        rec, _item = self._held('REL-2')
+        self.assertIsNone(self._get(self.ops, rec)['recon_release'])
+        self.assertIsNone(self._get(self.viewer, rec)['recon_release'])
+
+    def test_a_released_or_unreconciled_record_offers_no_release(self):
+        rec, item = self._held('REL-3')
+        recon.release_hold(item, self.admin, 'margin accepted')
+        self.assertIsNone(self._get(self.admin, rec)['recon_release'])
+        plain = make_calc_record(make_policy(
+            self.partner, self.ins, policy_no='REL-4',
+            net_premium='1000.00', batch=self.batch))
+        self.assertIsNone(self._get(self.admin, plain)['recon_release'])
+
+    def test_the_release_then_send_flow_works_from_the_drawer_payload(self):
+        rec, _item = self._held('REL-5')
+        d = self._get(self.admin, rec)
+        self.assertTrue(d['can_send_for_approval'])
+        resp = self.client.post(
+            '/api/recon/items/%d/release/' % d['recon_release']['item_id'],
+            {'note': 'margin accepted'}, format='json')
+        self.assertEqual(resp.status_code, 200)
+        d = self._get(self.admin, rec)
+        self.assertEqual(d['display_status'], 'reconciled')
+        self.assertIsNone(d['recon_release'])
+        resp = self.client.post('/api/approvals/records/%d/submit/' % rec.id)
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(self._get(self.admin, rec)['can_send_for_approval'])
+
+    def test_send_for_approval_follows_the_first_step_role(self):
+        rec, _item = self._held('REL-6')
+        self.assertTrue(self._get(self.ops, rec)['can_send_for_approval'])
+        self.assertFalse(self._get(self.fin, rec)['can_send_for_approval'])
+        self.assertFalse(self._get(self.viewer, rec)['can_send_for_approval'])
+        held = make_hold_record(make_policy(
+            self.partner, self.ins, policy_no='REL-7',
+            net_premium='1000.00', batch=self.batch))
+        self.assertFalse(self._get(self.admin, held)['can_send_for_approval'])

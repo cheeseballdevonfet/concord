@@ -192,14 +192,17 @@ export function MasterPayout() {
     openRow(id);
   }, [openRow, cycle]);
 
-  // HOLD-CONFIRM-1: a nil / an OD base confirmed from the drawer. Nothing
-  // is priced by it, so the sheet is unchanged; the record is re-read (its
-  // options are gone) and the next step is said in the run-flash slot.
+  // HOLD-CONFIRM-1: a nil / an OD base confirmed from the drawer; the record
+  // is re-read (its options are gone) and the next step is said in the
+  // run-flash slot. REL-DRAWER-1: a hold released or a record sent for
+  // approval from the drawer changes its row status, so the sheet is
+  // re-read IN PLACE too (as after a cancellation) - never left stale.
   const onHoldConfirmed = useCallback((id: number, message: string) => {
     detailCache.current.delete(id);
     setRunFlashMsg({ tone: 'ok', text: message });
+    api.getPayouts(cycle).then((d) => setData(d)).catch(() => undefined);
     openRow(id);
-  }, [openRow]);
+  }, [openRow, cycle]);
 
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   // Escape-to-close is owned by the shared DetailDrawer (dialog convention).
