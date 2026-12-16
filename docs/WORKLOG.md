@@ -1354,6 +1354,9 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   (`correspondence/2026-12-16-mail-pooja-reply-segment-meeting-DRAFT.md`).
   NOW-AWAITING: Srinivas (pull + migrate, XLNC team list, seller code
   column, worked sheet); Pooja (segment, once the reply goes).
+  DRAFTED 2026-12-16, not sent: the pull note to Srinivas for 6957fae,
+  with a reminder of the three XLNC items
+  (`correspondence/2026-12-16-whatsapp-srinivas-pull-volume-rules-DRAFT.md`).
   OWED BY US: the policy file Excel. The three volume build changes of
   D-105 were BUILT the same day (VOLUME-RULES-1) and pushed to their
   repository (6957fae); production waits on Srinivas's pull.
