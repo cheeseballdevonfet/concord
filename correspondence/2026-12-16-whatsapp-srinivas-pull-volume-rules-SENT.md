@@ -1,6 +1,6 @@
-# WhatsApp to Srinivas - pull the volume rules update (DRAFT)
+# WhatsApp to Srinivas - pull the volume rules update (SENT)
 
-Status: DRAFT, NOT SENT. Drafted by Claude 2026-12-16 on Tanish's "Yes,
+Status: SENT 2026-12-16 by Tanish (his word: "sent both"), the e498cde version. Drafted by Claude 2026-12-16 on Tanish's "Yes,
 draft it". UPDATED the same day for the second push (e498cde, the
 payout drawer change). Sending is Tanish's own act. Both pushes are done
 (their repository 6957fae then e498cde, MySQL test runs passed). No new question in

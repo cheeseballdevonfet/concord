@@ -1354,9 +1354,10 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   (`correspondence/2026-12-16-mail-pooja-reply-segment-meeting-DRAFT.md`).
   NOW-AWAITING: Srinivas (pull + migrate, XLNC team list, seller code
   column, worked sheet); Pooja (segment, once the reply goes).
-  DRAFTED 2026-12-16, not sent: the pull note to Srinivas for 6957fae,
-  with a reminder of the three XLNC items
-  (`correspondence/2026-12-16-whatsapp-srinivas-pull-volume-rules-DRAFT.md`).
+  SENT 2026-12-16 by Tanish ("sent both"): the pull note to Srinivas,
+  the e498cde version (front end rebuild included), with a reminder of
+  the three XLNC items
+  (`correspondence/2026-12-16-whatsapp-srinivas-pull-volume-rules-SENT.md`).
   OWED BY US: the policy file Excel. The three volume build changes of
   D-105 were BUILT the same day (VOLUME-RULES-1) and pushed to their
   repository (6957fae); production waits on Srinivas's pull.
@@ -1366,12 +1367,12 @@ NOTHING SENT when true, so absence of a send is positively recorded.>
   Rs 727.20) shows no release or approve in the payout drawer. Tanish
   replied 3:13 pm "I'll see what's the issue"
   (`correspondence/2026-12-16-pooja-mail-release-zero-margin-hold-RAW.md`).
-  DRAFTED, not sent: the reply (release today from Reconcile > Pending
-  payout holds, then Send for approval on the sheet; the drawer gets
-  both buttons in the next update), no asks
-  (`correspondence/2026-12-16-mail-pooja-release-hold-reply-DRAFT.md`).
-  The pull note to Srinivas was UPDATED (not sent) for e498cde: today's
-  update needs the front end rebuilt even after yesterday's.
+  SENT 2026-12-16 by Tanish ("sent both"): the reply (release today
+  from Reconcile > Pending payout holds, then Send for approval on the
+  sheet; the drawer gets both buttons in the next update), no asks
+  (`correspondence/2026-12-16-mail-pooja-release-hold-reply-SENT.md`).
+  NOW-AWAITING: Srinivas pulling e498cde (pull, front end rebuild,
+  restart; migrate only if c177805 was never taken).
 
 ## 3. Standing decisions / answers (settled - never re-ask)
 

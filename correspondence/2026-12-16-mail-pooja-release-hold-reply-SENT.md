@@ -1,4 +1,6 @@
-# DRAFT - NOT SENT. Reply on "Testing the Commission Cycle- live data"
+# Reply on "Testing the Commission Cycle- live data"
+
+Status: SENT 2026-12-16 by Tanish (his word: "sent both").
 
 To: Pooja (reply-all: Rashi). No asks.
 
